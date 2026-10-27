@@ -6,15 +6,100 @@
     <title>CodeClock - {% block title %}{% endblock %}</title>
     {% load static %}
     <link rel="icon" type="image/x-icon" sizes="16x16" href="{% static 'img/favicon.png' %}?v=2">
-    <link rel="stylesheet" href="{% static 'css/output.css' %}">
+    <link rel="stylesheet" href="{% static 'css/output.css' %}?v={% now "U" %}">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #f8fafc; color: #0f172a; }
         .sidebar-active { background-color: #3F5247 !important; color: #ffffff !important; border-left: 4px solid #8FA89B !important; font-weight: 600; }
         .sidebar-active i { color: #A7C1B3 !important; }
         .bg-light-canvas { background-color: #f8fafc; }
+
+        /* Bulletproof Core Card Styles with Guaranteed Padding */
+        .ui-card {
+            background-color: #ffffff !important;
+            padding: 1.5rem !important;
+            border-radius: 1rem !important;
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04) !important;
+        }
+
+        .metric-card {
+            background-color: #ffffff !important;
+            padding: 1.25rem 1.5rem !important;
+            border-radius: 1rem !important;
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            transition: all 0.2s ease !important;
+        }
+        .metric-card:hover {
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.06) !important;
+        }
+
+        .server-card {
+            background-color: #ffffff !important;
+            padding: 1.25rem 1.5rem !important;
+            border-radius: 1rem !important;
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            transition: all 0.2s ease !important;
+        }
+        .server-card:hover {
+            border-color: #93c5fd !important;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.06) !important;
+        }
+
+        /* Custom Modern Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Modal Dialog Box: Responsive, centered, spacious 620px width without cutoffs */
+        .modal-dialog-box {
+            width: 100% !important;
+            max-width: 620px !important;
+            max-height: calc(100vh - 3.5rem) !important;
+            margin: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        @media (max-width: 640px) {
+            .modal-dialog-box {
+                max-width: calc(100vw - 1.5rem) !important;
+                margin: 0.75rem auto !important;
+                max-height: calc(100vh - 1.5rem) !important;
+            }
+        }
+        #modal-content, #modal-content-2 {
+            max-height: calc(100vh - 4.5rem) !important;
+            overflow-y: auto !important;
+            overscroll-behavior: contain !important;
+        }
+
+        .col-span-2, .sm\:col-span-2, .md\:col-span-2 {
+            grid-column: span 2 / span 2 !important;
+        }
     </style>
+
+
 </head>
 <body class="h-full text-slate-800 bg-slate-50 antialiased flex flex-col min-h-screen">
 
@@ -55,8 +140,16 @@
                 <a href="{% url 'dashboard' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if request.resolver_match.url_name == 'dashboard' %}sidebar-active{% endif %}">
                     <i class="fas fa-chart-line mr-3 w-5 text-center text-[#8FA89B]"></i> Dashboard
                 </a>
-                <a href="{% url 'project_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'project' in request.path %}sidebar-active{% endif %}">
+                <a href="{% url 'project_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'project' in request.path and 'tracker' not in request.path %}sidebar-active{% endif %}">
                     <i class="fas fa-project-diagram mr-3 w-5 text-center text-[#8FA89B]"></i> Projects
+                    {% if pending_allocation_requests_count > 0 %}
+                    <span class="ml-auto bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs animate-pulse">
+                        {{ pending_allocation_requests_count }}
+                    </span>
+                    {% endif %}
+                </a>
+                <a href="{% url 'server_credentials_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'credentials' in request.path or 'servers' in request.path %}sidebar-active{% endif %}">
+                    <i class="fas fa-server mr-3 w-5 text-center text-[#8FA89B]"></i> Servers & Access
                 </a>
                 <a href="{% url 'milestone_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'milestone' in request.path %}sidebar-active{% endif %}">
                     <i class="fas fa-flag-checkered mr-3 w-5 text-center text-[#8FA89B]"></i> Milestones
@@ -67,6 +160,11 @@
                 {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
                 <a href="{% url 'allocation_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'allocation' in request.path %}sidebar-active{% endif %}">
                     <i class="fas fa-user-tag mr-3 w-5 text-center text-[#8FA89B]"></i> Allocations
+                    {% if pending_allocation_requests_count > 0 %}
+                    <span class="ml-auto bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs animate-pulse">
+                        {{ pending_allocation_requests_count }}
+                    </span>
+                    {% endif %}
                 </a>
                 {% endif %}
                 <a href="{% url 'timesheet_filter_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'timesheet' in request.path and 'calendar' not in request.path %}sidebar-active{% endif %}">
@@ -117,12 +215,21 @@
                         <span class="text-lg font-bold tracking-tight text-[#F0F5F2]">CodeClock</span>
                     </div>
                 </div>
-                <nav class="mt-6 px-4 space-y-1.5">
+
+                <nav class="mt-4 px-4 space-y-1.5">
                     <a href="{% url 'dashboard' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if request.resolver_match.url_name == 'dashboard' %}sidebar-active{% endif %}">
                         <i class="fas fa-chart-line mr-3 w-5 text-center text-[#8FA89B]"></i> Dashboard
                     </a>
-                    <a href="{% url 'project_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'project' in request.path %}sidebar-active{% endif %}">
+                    <a href="{% url 'project_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'project' in request.path and 'tracker' not in request.path %}sidebar-active{% endif %}">
                         <i class="fas fa-project-diagram mr-3 w-5 text-center text-[#8FA89B]"></i> Projects
+                        {% if pending_allocation_requests_count > 0 %}
+                        <span class="ml-auto bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs animate-pulse">
+                            {{ pending_allocation_requests_count }}
+                        </span>
+                        {% endif %}
+                    </a>
+                    <a href="{% url 'server_credentials_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'credentials' in request.path or 'servers' in request.path %}sidebar-active{% endif %}">
+                        <i class="fas fa-server mr-3 w-5 text-center text-[#8FA89B]"></i> Servers & Access
                     </a>
                     <a href="{% url 'milestone_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'milestone' in request.path %}sidebar-active{% endif %}">
                         <i class="fas fa-flag-checkered mr-3 w-5 text-center text-[#8FA89B]"></i> Milestones
@@ -133,6 +240,11 @@
                     {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
                     <a href="{% url 'allocation_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'allocation' in request.path %}sidebar-active{% endif %}">
                         <i class="fas fa-user-tag mr-3 w-5 text-center text-[#8FA89B]"></i> Allocations
+                        {% if pending_allocation_requests_count > 0 %}
+                        <span class="ml-auto bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs animate-pulse">
+                            {{ pending_allocation_requests_count }}
+                        </span>
+                        {% endif %}
                     </a>
                     {% endif %}
                 <a href="{% url 'timesheet_filter_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'timesheet' in request.path and 'calendar' not in request.path %}sidebar-active{% endif %}">
@@ -174,8 +286,36 @@
         </aside>
 
         <!-- Main Content -->
-        <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 min-w-0 bg-slate-50">
+        <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 bg-slate-50">
             <div class="max-w-7xl mx-auto">
+                {% if messages %}
+                <div class="mb-6 space-y-3">
+                    {% for message in messages %}
+                    <div class="flex items-center justify-between p-4 rounded-2xl border text-sm font-medium shadow-xs transition-all duration-200
+                        {% if message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800
+                        {% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-800
+                        {% elif message.tags == 'error' %}bg-rose-50 border-rose-200 text-rose-800
+                        {% else %}bg-blue-50 border-blue-200 text-blue-800{% endif %}">
+                        <div class="flex items-center space-x-3">
+                            {% if message.tags == 'success' %}
+                                <i class="fas fa-check-circle text-emerald-500 text-base"></i>
+                            {% elif message.tags == 'warning' %}
+                                <i class="fas fa-exclamation-triangle text-amber-500 text-base"></i>
+                            {% elif message.tags == 'error' %}
+                                <i class="fas fa-times-circle text-rose-500 text-base"></i>
+                            {% else %}
+                                <i class="fas fa-info-circle text-blue-500 text-base"></i>
+                            {% endif %}
+                            <span>{{ message }}</span>
+                        </div>
+                        <button type="button" onclick="this.closest('.flex').remove()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
                 {% block content %}{% endblock %}
             </div>
         </main>
@@ -186,8 +326,8 @@
         <div class="flex items-center justify-center min-h-screen p-4 text-center sm:p-0">
             <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" aria-hidden="true" onclick="closeModal()"></div>
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-            <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-200 z-10" onclick="event.stopPropagation()">
-                <div id="modal-content" class="p-6">
+            <div class="modal-dialog-box inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:align-middle border border-slate-200 z-10" onclick="event.stopPropagation()">
+                <div id="modal-content" class="p-5 sm:p-6">
                     <!-- Loaded via AJAX or direct include -->
                 </div>
             </div>
@@ -199,8 +339,8 @@
         <div class="flex items-center justify-center min-h-screen p-4 text-center sm:p-0">
             <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity" aria-hidden="true" onclick="closeModal2()"></div>
             <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-            <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-200 z-10">
-                <div id="modal-content-2" class="p-6">
+            <div class="modal-dialog-box inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:align-middle border border-slate-200 z-10">
+                <div id="modal-content-2" class="p-5 sm:p-6">
                     <!-- Loaded via AJAX -->
                 </div>
             </div>
@@ -362,96 +502,186 @@ function closeModal2() {
     document.getElementById('modal-container-2').classList.add('hidden');
     document.body.classList.remove('overflow-hidden');
 }
+
+// Global Timesheet Task Mode & Quick Set Helpers
+window.setTaskMode = function(mode) {
+    const modal = document.getElementById('modal-content') || document;
+    const existingBox = modal.querySelector('#existingTaskBox');
+    const newBox = modal.querySelector('#newTaskBox');
+    const tabSelect = modal.querySelector('#tabSelectTask');
+    const tabType = modal.querySelector('#tabTypeTask');
+    const taskSelect = modal.querySelector('#id_task');
+    const newTaskInput = modal.querySelector('#id_new_task_title');
+
+    if (mode === 'type') {
+        if (existingBox) existingBox.classList.add('hidden');
+        if (newBox) newBox.classList.remove('hidden');
+        if (tabSelect) {
+            tabSelect.classList.remove('bg-white', 'text-blue-600', 'shadow-2xs');
+            tabSelect.classList.add('text-slate-500');
+        }
+        if (tabType) {
+            tabType.classList.add('bg-white', 'text-blue-600', 'shadow-2xs');
+            tabType.classList.remove('text-slate-500');
+        }
+        if (taskSelect) taskSelect.value = '';
+        if (newTaskInput) {
+            setTimeout(function() { newTaskInput.focus(); }, 60);
+        }
+    } else {
+        if (newBox) newBox.classList.add('hidden');
+        if (existingBox) existingBox.classList.remove('hidden');
+        if (tabType) {
+            tabType.classList.remove('bg-white', 'text-blue-600', 'shadow-2xs');
+            tabType.classList.add('text-slate-500');
+        }
+        if (tabSelect) {
+            tabSelect.classList.add('bg-white', 'text-blue-600', 'shadow-2xs');
+            tabSelect.classList.remove('text-slate-500');
+        }
+        if (newTaskInput) newTaskInput.value = '';
+    }
+};
+
+window.setQuickHours = function(val) {
+    const hoursInput = document.getElementById('id_hours');
+    if (hoursInput) {
+        hoursInput.value = val;
+    }
+};
+
+window.setQuickDate = function(type) {
+    const dateInput = document.getElementById('id_date');
+    if (!dateInput) return;
+    const d = new Date();
+    if (type === 'yesterday') {
+        d.setDate(d.getDate() - 1);
+    }
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    dateInput.value = `${year}-${month}-${day}`;
+};
+
+// Global click event delegation for task mode buttons
+document.addEventListener('click', function(e) {
+    const btnType = e.target.closest('#tabTypeTask, [data-task-mode="type"]');
+    if (btnType) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.setTaskMode('type');
+        return;
+    }
+    const btnSelect = e.target.closest('#tabSelectTask, [data-task-mode="select"]');
+    if (btnSelect) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.setTaskMode('select');
+        return;
+    }
+});
 </script>
-   <script>
-    document.addEventListener("DOMContentLoaded", function() {
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
     const modalContent = document.getElementById('modal-content');
 
     function attachTimesheetBehavior() {
         const modalForm = modalContent.querySelector("form");
-
         if (!modalForm || !modalForm.action.includes("timesheet")) return;
 
         const projectSelect = modalForm.querySelector("#id_project");
         const taskSelect = modalForm.querySelector("#id_task");
-        const addTaskBtn = modalForm.querySelector("#addTaskBtn");
+        const newTaskInput = modalForm.querySelector("#id_new_task_title");
 
-        if (!projectSelect || !taskSelect || !addTaskBtn) return;
+        if (!taskSelect) return;
 
-        // Enable/disable plus button based on project selection
-        function toggleAddButton() {
-            addTaskBtn.disabled = !projectSelect.value;
+        function attachNewTaskOption() {
+            if (taskSelect && !taskSelect.querySelector('option[value="__NEW__"]')) {
+                const opt = document.createElement('option');
+                opt.value = '__NEW__';
+                opt.textContent = '➕ + Type a new task instead...';
+                opt.className = 'font-bold text-blue-600 bg-blue-50';
+                taskSelect.appendChild(opt);
+            }
         }
 
-        projectSelect.addEventListener("change", function() {
-            toggleAddButton();
+        attachNewTaskOption();
 
-            const projectId = this.value;
-            if (!projectId) {
-                taskSelect.innerHTML = '<option value="">Select task</option>';
-                return;
+        taskSelect.onchange = function() {
+            if (this.value === '__NEW__') {
+                this.value = '';
+                window.setTaskMode('type');
             }
+        };
 
-            fetch(`/tasks/by-project/${projectId}/`, {
-                headers: { "X-Requested-With": "XMLHttpRequest" }
-            })
-            .then(res => res.json())
-            .then(data => {
-                taskSelect.innerHTML = '<option value="">Select task</option>';
-                data.tasks.forEach(task => {
-                    const option = new Option(task.title, task.id);
-                    taskSelect.add(option);
-                });
-            });
-        });
+        if (newTaskInput && newTaskInput.value.trim().length > 0) {
+            window.setTaskMode('type');
+        }
 
-        toggleAddButton(); // initialize button state
+        if (projectSelect) {
+            projectSelect.onchange = function() {
+                const projectId = this.value;
+                if (!projectId) {
+                    taskSelect.innerHTML = '<option value="">--------- Select Task ---------</option>';
+                    attachNewTaskOption();
+                    return;
+                }
 
-        // Open Task modal when + is clicked
-        addTaskBtn.addEventListener("click", function() {
-            const projectId = projectSelect.value;
-            if (!projectId) return;
-
-            openModal2(`/tasks/create/?modal=1&project=${projectId}`);
-        });
+                fetch(`/tasks/by-project/${projectId}/`, {
+                    headers: { "X-Requested-With": "XMLHttpRequest" }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    let options = '<option value="">--------- Select Task ---------</option>';
+                    if (data.tasks && data.tasks.length > 0) {
+                        data.tasks.forEach(task => {
+                            options += `<option value="${task.id}">${task.title}</option>`;
+                        });
+                    }
+                    options += '<option value="__NEW__" class="font-bold text-blue-600 bg-blue-50">➕ + Type a new task instead...</option>';
+                    taskSelect.innerHTML = options;
+                })
+                .catch(err => console.error("Error loading tasks:", err));
+            };
+        }
     }
 
-    // Attach behavior whenever modal content changes
     const observer = new MutationObserver(() => attachTimesheetBehavior());
     observer.observe(modalContent, { childList: true, subtree: true });
 });
-   </script>
+</script>
 
-    <script>
-        function openModal(url) {
-            const modalUrl = url.includes('?') ? `${url}&modal=1` : `${url}?modal=1`;
-            fetch(modalUrl, {
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            })
-                .then(response => response.text())
-                .then(html => {
-                    // document.getElementById('modal-content').innerHTML = html;
-                    // document.getElementById('modal-container').classList.remove('hidden');
-                    // document.body.classList.add('overflow-hidden');
-                    const modalContent = document.getElementById('modal-content'); // define modalContent
-    modalContent.innerHTML = html;
-    document.getElementById('modal-container').classList.remove('hidden');
-    document.body.classList.add('overflow-hidden');
+<script>
+function openModal(url) {
+    const modalUrl = url.includes('?') ? `${url}&modal=1` : `${url}?modal=1`;
+    fetch(modalUrl, {
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.text())
+    .then(html => {
+        const modalContent = document.getElementById('modal-content');
+        modalContent.innerHTML = html;
+        document.getElementById('modal-container').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
 
-                   /////////////
-                   
-                   ////////////
+        // Execute scripts inside loaded modal HTML
+        const scripts = modalContent.querySelectorAll("script");
+        scripts.forEach(oldScript => {
+            const newScript = document.createElement("script");
+            Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+            newScript.textContent = oldScript.textContent;
+            oldScript.parentNode.replaceChild(newScript, oldScript);
+        });
 
+        const modalForm = modalContent.querySelector("form");
 
-
-                   /////////////
-                   // --- Attach Task milestone filtering ---
-if (modalForm && modalForm.action.includes("task")) {
-
-    const projectSelect = modalForm.querySelector("#id_project");
-    const milestoneSelect = modalForm.querySelector("#id_milestone");
+        // --- Attach Task milestone filtering ---
+        if (modalForm && modalForm.action.includes("task")) {
+            const projectSelect = modalForm.querySelector("#id_project");
+            const milestoneSelect = modalForm.querySelector("#id_milestone");
 
     if (projectSelect && milestoneSelect) {
 

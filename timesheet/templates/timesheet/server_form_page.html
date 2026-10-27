@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}{% if cred %}Edit Server Credential{% else %}New Server Credential{% endif %}{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-4 flex items-center justify-between">
+        <div>
+            <h2 class="text-xl font-bold text-slate-900 tracking-tight">
+                {% if cred %}Edit Server Credential{% else %}Add Server Credential{% endif %}
+            </h2>
+            <p class="text-xs text-slate-500">Configure IT infrastructure & project access</p>
+        </div>
+        <a href="{% url 'server_credentials_list' %}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors">
+            <i class="fas fa-arrow-left mr-1"></i> Back
+        </a>
+    </div>
+
+    <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+        {% include "timesheet/modal_server_form.html" %}
+    </div>
+</div>
+{% endblock %}

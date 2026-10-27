@@ -1,0 +1,119 @@
+<div class="mb-5 flex items-center justify-between pb-3 border-b border-slate-100">
+    <div>
+        <h3 class="text-lg font-bold text-slate-900">Import Timesheets</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Upload a CSV or Excel spreadsheet to batch record timesheets</p>
+    </div>
+    <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 text-base rounded-lg hover:bg-slate-100 transition-colors">
+        ✕
+    </button>
+</div>
+
+<!-- Step 1: Clean Template Download Bar -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl mb-4 text-xs">
+    <div class="flex items-center space-x-2 text-slate-600">
+        <i class="fas fa-download text-emerald-600"></i>
+        <span>Need the template?</span>
+    </div>
+    <div class="flex items-center gap-2">
+        <a href="{% url 'timesheet_import_template' %}"
+           download
+           class="inline-flex items-center px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 font-semibold rounded-lg border border-slate-200 transition-colors shadow-2xs">
+            <i class="fas fa-file-csv text-emerald-600 mr-1.5"></i> CSV
+        </a>
+        <a href="{% url 'timesheet_import_template' %}?format=xlsx"
+           download
+           class="inline-flex items-center px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 font-semibold rounded-lg border border-slate-200 transition-colors shadow-2xs">
+            <i class="fas fa-file-excel text-emerald-600 mr-1.5"></i> Excel (.xlsx)
+        </a>
+    </div>
+</div>
+
+<!-- Upload Form -->
+<form method="post" action="{% url 'timesheet_import' %}" enctype="multipart/form-data" class="space-y-4">
+    {% csrf_token %}
+
+    <!-- Drag & Drop Zone -->
+    <div>
+        <div class="relative border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-6 text-center transition-all bg-white hover:bg-emerald-50/20 cursor-pointer">
+            <input
+                type="file"
+                name="file"
+                id="timesheet_import_file"
+                required
+                accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
+                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                onchange="handleTimesheetFileSelect(this)"
+            />
+            <div class="flex flex-col items-center justify-center pointer-events-none">
+                <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg mb-2">
+                    <i class="fas fa-cloud-arrow-up"></i>
+                </div>
+                <p class="text-sm font-semibold text-slate-800">
+                    Click to browse <span class="font-normal text-slate-500">or drop file here</span>
+                </p>
+                <p class="text-xs text-slate-400 mt-1">Supports CSV or Excel (.xlsx)</p>
+            </div>
+        </div>
+
+        <!-- Selected File Banner -->
+        <div id="timesheet_selected_file_box" class="hidden mt-2.5 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-center justify-between">
+            <div class="flex items-center space-x-2 truncate">
+                <i class="fas fa-check-circle text-emerald-600 text-sm shrink-0"></i>
+                <span id="timesheet_selected_file_name" class="font-semibold truncate"></span>
+            </div>
+            <button type="button" onclick="clearTimesheetFile(event)" class="text-emerald-700 hover:text-emerald-900 font-bold ml-2 px-1">
+                ✕
+            </button>
+        </div>
+    </div>
+
+    <!-- Collapsible Columns Guide -->
+    <details class="group text-xs text-slate-500">
+        <summary class="cursor-pointer font-medium text-slate-600 hover:text-slate-900 flex items-center justify-between py-1 select-none">
+            <span class="flex items-center gap-1.5">
+                <i class="fas fa-circle-info text-emerald-600"></i>
+                Supported columns reference
+            </span>
+            <i class="fas fa-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
+        </summary>
+        <div class="mt-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1.5 leading-relaxed">
+            <div><strong class="text-slate-800">Required:</strong> <code class="px-1 py-0.5 bg-white border border-slate-200 rounded text-slate-800">date (YYYY-MM-DD)</code>, <code class="px-1 py-0.5 bg-white border border-slate-200 rounded text-slate-800">project_code</code>, <code class="px-1 py-0.5 bg-white border border-slate-200 rounded text-slate-800">hours</code>, <code class="px-1 py-0.5 bg-white border border-slate-200 rounded text-slate-800">description</code></div>
+            <div><strong class="text-slate-800">Optional:</strong> task_title, {% if is_manager_or_admin %}employee_code (EMP Code or username),{% endif %} billable (Yes / No)</div>
+        </div>
+    </details>
+
+    <!-- Modal Actions -->
+    <div class="flex items-center justify-end space-x-2.5 pt-4 border-t border-slate-100">
+        <button type="button"
+                onclick="closeModal()"
+                class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition-colors">
+            Cancel
+        </button>
+
+        <button type="submit"
+                class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs transition-colors shadow-xs flex items-center">
+            <i class="fas fa-file-import mr-1.5"></i> Import Timesheets
+        </button>
+    </div>
+</form>
+
+<script>
+function handleTimesheetFileSelect(input) {
+    const box = document.getElementById('timesheet_selected_file_box');
+    const nameSpan = document.getElementById('timesheet_selected_file_name');
+    if (input.files && input.files[0]) {
+        nameSpan.textContent = input.files[0].name;
+        box.classList.remove('hidden');
+    } else {
+        box.classList.add('hidden');
+    }
+}
+
+function clearTimesheetFile(event) {
+    event.stopPropagation();
+    event.preventDefault();
+    const input = document.getElementById('timesheet_import_file');
+    input.value = '';
+    document.getElementById('timesheet_selected_file_box').classList.add('hidden');
+}
+</script>

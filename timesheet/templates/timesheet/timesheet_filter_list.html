@@ -28,6 +28,12 @@
             View All Timesheets
         </a>
 
+        <button onclick="openModal('{% url 'timesheet_import' %}')"
+                class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold px-4 py-2.5 rounded-xl flex items-center text-sm shadow-xs transition-colors">
+            <i class="fas fa-file-import mr-2 text-emerald-600"></i>
+            Import
+        </button>
+
         <button onclick="openModal('{% url 'timesheet_create' %}')"
                 class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl flex items-center text-sm shadow-sm transition-colors">
             <i class="fas fa-plus mr-2"></i>

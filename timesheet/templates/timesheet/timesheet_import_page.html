@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Import Timesheets{% endblock %}
+
+{% block content %}
+<div class="mx-auto" style="max-width: 480px; width: 100%;">
+    <div class="mb-6 flex items-center justify-between">
+        <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Import Timesheets</h2>
+            <p class="text-slate-500 text-sm mt-1">Batch import employee time entries using CSV or Excel files</p>
+        </div>
+        <a href="{% url 'timesheet_list' %}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-xl text-xs font-semibold transition-colors">
+            <i class="fas fa-arrow-left mr-1.5"></i> Back to Timesheets
+        </a>
+    </div>
+
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+        {% include "timesheet/modal_import.html" %}
+    </div>
+</div>
+{% endblock %}

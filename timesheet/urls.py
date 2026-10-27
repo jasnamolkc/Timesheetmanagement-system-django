@@ -17,16 +17,38 @@ urlpatterns = [
     path("projects/<int:pk>/milestones/", views.project_milestones, name="project_milestones"),
     path("projects/<int:pk>/documents/", views.project_documents, name="project_documents"),
     path("projects/<int:project_id>/documents/create/", views.document_create, name="document_create"),
+    path("projects/<int:pk>/tracker/", views.project_tracker, name="project_tracker"),
+    path("projects/<int:pk>/update-stage/", views.project_update_stage, name="project_update_stage"),
+    path("projects/<int:pk>/servers/", views.project_servers, name="project_servers"),
+    path("projects/<int:project_id>/servers/create/", views.server_create, name="project_server_create"),
+
+    # Server Credentials
+    path("credentials/", views.server_credentials_list, name="server_credentials_list"),
+    path("servers/create/", views.server_create, name="server_create"),
+    path("servers/<int:pk>/edit/", views.server_edit, name="server_edit"),
+    path("servers/<int:pk>/delete/", views.server_delete, name="server_delete"),
+
+
     # Allocations
     path('allocations/', views.AllocationListView.as_view(), name='allocation_list'),
     path('allocations/create/', views.AllocationCreateView.as_view(), name='allocation_create'),
     path('allocations/<int:pk>/edit/', views.AllocationUpdateView.as_view(), name='allocation_edit'),
     path('allocations/<int:pk>/delete/', views.AllocationDeleteView.as_view(), name='allocation_delete'),
 
+    # Allocation Requests
+    path('allocations/request/', views.ProjectAllocationRequestCreateView.as_view(), name='request_allocation'),
+    path('allocations/request/<int:project_id>/', views.ProjectAllocationRequestCreateView.as_view(), name='request_project_allocation'),
+    path('allocations/requests/', views.allocation_requests_list, name='allocation_requests_list'),
+    path('projects/<int:project_id>/allocation-requests/', views.project_allocation_requests, name='project_allocation_requests'),
+    path('allocations/request/<int:pk>/approve/', views.approve_allocation_request, name='approve_allocation_request'),
+    path('allocations/request/<int:pk>/reject/', views.reject_allocation_request, name='reject_allocation_request'),
+
     # Timesheets
     path('timesheets/', views.TimesheetListView.as_view(), name='timesheet_list'),
     path('timesheets/create/', views.TimesheetCreateView.as_view(), name='timesheet_create'),
     path('timesheet/create/', views.TimesheetCreateView.as_view()),
+    path('timesheets/import/', views.timesheet_import, name='timesheet_import'),
+    path('timesheets/import/template/', views.timesheet_import_template, name='timesheet_import_template'),
     path('timesheets/<int:pk>/edit/', views.TimesheetUpdateView.as_view(), name='timesheet_edit'),
     path('timesheets/<int:pk>/delete/', views.TimesheetDeleteView.as_view(), name='timesheet_delete'),
     path("timesheet/filter-list/", views.timesheet_filter_list, name="timesheet_filter_list"),
@@ -39,12 +61,16 @@ urlpatterns = [
 
     #Employee
     path("employees/", views.EmployeeListView.as_view(), name="employee_list"),
-    path("employees/<int:pk>/approve/", views.approve_employee, name="approve_employee"),   
+    path("employees/<int:pk>/approve/", views.approve_employee, name="approve_employee"),
+    path("employees/<int:pk>/password/", views.update_employee_password, name="update_employee_password"),
     path("employees-by-project/<int:project_id>/",views.employees_by_project,name="employees_by_project"),
 
+    # Tasks
     path("tasks/", views.task_page, name="task_page"),
     path("tasks/list/", views.task_list, name="task_list"),
     path("tasks/create/", views.TaskCreateView.as_view(), name="task_create"),
+    path("tasks/import/", views.task_import, name="task_import"),
+    path("tasks/import/template/", views.task_import_template, name="task_import_template"),
     path("tasks/<int:pk>/edit/", views.TaskUpdateView.as_view(), name="task_update"),
     path("tasks/<int:id>/delete/", views.task_delete, name="task_delete"),
     path("tasks/by-project/<int:project_id>/", views.tasks_by_project, name="tasks_by_project"),

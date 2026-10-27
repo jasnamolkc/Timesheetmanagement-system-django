@@ -19,6 +19,32 @@ class Employee(models.Model):
     )
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PENDING')
     is_active = models.BooleanField(default=True)
+    encrypted_password = models.CharField(max_length=500, blank=True, null=True)
+
+    def set_raw_password(self, raw_password):
+        if not raw_password:
+            self.encrypted_password = None
+            return
+        from cryptography.fernet import Fernet
+        import base64, hashlib
+        from django.conf import settings
+        key = base64.urlsafe_b64encode(hashlib.sha256(settings.SECRET_KEY.encode()).digest())
+        f = Fernet(key)
+        self.encrypted_password = f.encrypt(raw_password.encode('utf-8')).decode('utf-8')
+
+    def get_raw_password(self):
+        if not self.encrypted_password:
+            return None
+        try:
+            from cryptography.fernet import Fernet
+            import base64, hashlib
+            from django.conf import settings
+            key = base64.urlsafe_b64encode(hashlib.sha256(settings.SECRET_KEY.encode()).digest())
+            f = Fernet(key)
+            return f.decrypt(self.encrypted_password.encode('utf-8')).decode('utf-8')
+        except Exception:
+            return None
+
     def generate_employee_code(self):
         year = timezone.now().year
 
@@ -159,6 +185,43 @@ class Project(models.Model):
         completed = self.milestones.filter(status="COMPLETED").count()
         return int((completed / total) * 100)
 
+    @property
+    def stage_step(self):
+        stages = {
+            'REQUIREMENT_ANALYSIS': 1,
+            'DEVELOPMENT': 2,
+            'TESTING': 3,
+            'DEPLOYMENT': 4,
+            'COMPLETED': 5
+        }
+        return stages.get(self.status, 1)
+
+    @property
+    def total_estimated_hours(self):
+        return self.tasks.aggregate(total=Sum('estimated_hours'))['total'] or 0
+
+    @property
+    def total_logged_hours(self):
+        return self.timesheets.aggregate(total=Sum('hours'))['total'] or 0
+
+    @property
+    def remaining_hours(self):
+        est = float(self.total_estimated_hours or 0)
+        logged = float(self.total_logged_hours or 0)
+        return max(round(est - logged, 2), 0)
+
+    @property
+    def active_servers_count(self):
+        return self.server_credentials.filter(is_active=True).count()
+
+    @property
+    def pending_requests_count(self):
+        return self.allocation_requests.filter(status='PENDING').count()
+
+    @property
+    def pending_allocation_requests(self):
+        return self.allocation_requests.filter(status='PENDING').select_related('employee__user')
+
 class ProjectAllocation(models.Model):
 
     employee = models.ForeignKey(
@@ -213,6 +276,49 @@ class ProjectAllocation(models.Model):
     
     def __str__(self):
         return f"{self.employee.user.username} -> {self.project.project_code}"
+
+class ProjectAllocationRequest(models.Model):
+    STATUS_CHOICES = (
+        ('PENDING', 'Pending'),
+        ('APPROVED', 'Approved'),
+        ('REJECTED', 'Rejected'),
+    )
+
+    employee = models.ForeignKey(
+        'Employee',
+        on_delete=models.CASCADE,
+        related_name='allocation_requests'
+    )
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.CASCADE,
+        related_name='allocation_requests'
+    )
+    reason = models.TextField(
+        blank=True,
+        help_text="Reason for requesting project allocation"
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='PENDING'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='reviewed_allocation_requests'
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    admin_notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Request: {self.employee.user.username} for {self.project.project_code} ({self.status})"
 
 class Milestone(models.Model):
 
@@ -537,3 +643,43 @@ class Poster(models.Model):
     video_whatsapp = models.FileField(upload_to='videos/whatsapp/', null=True, blank=True)
     video_facebook = models.FileField(upload_to='videos/facebook/', null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ProjectServerCredential(models.Model):
+    ENVIRONMENT_CHOICES = (
+        ('PRODUCTION', 'Production'),
+        ('STAGING', 'Staging'),
+        ('DEVELOPMENT', 'Development'),
+        ('TESTING', 'Testing / QA'),
+        ('UAT', 'UAT'),
+    )
+    SERVER_TYPE_CHOICES = (
+        ('WEB', 'Web Server / App'),
+        ('DATABASE', 'Database Server'),
+        ('API', 'API / Backend Service'),
+        ('SSH_FTP', 'SSH / SFTP Access'),
+        ('PANEL', 'Control Panel / Hosting'),
+        ('OTHER', 'Other Service'),
+    )
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='server_credentials')
+    name = models.CharField(max_length=200, help_text="e.g. Main Production Server, Staging API")
+    environment = models.CharField(max_length=20, choices=ENVIRONMENT_CHOICES, default='PRODUCTION')
+    server_type = models.CharField(max_length=20, choices=SERVER_TYPE_CHOICES, default='WEB')
+    host_or_ip = models.CharField(max_length=255, help_text="Host IP or Domain")
+    port = models.CharField(max_length=10, blank=True, null=True, help_text="e.g. 22, 80, 443, 3306")
+    username = models.CharField(max_length=150, blank=True, help_text="Username / login ID")
+    password_or_token = models.CharField(max_length=255, blank=True, help_text="Password, API Token, or Secret")
+    ssh_key_or_notes = models.TextField(blank=True, help_text="SSH private key, access commands, or notes")
+    database_name = models.CharField(max_length=100, blank=True, null=True, help_text="Database name if applicable")
+    url = models.CharField(max_length=255, blank=True, help_text="Web Console / Login URL")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_credentials")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-environment', 'name']
+
+    def __str__(self):
+        return f"{self.project.project_code} - {self.name} ({self.get_environment_display()})"

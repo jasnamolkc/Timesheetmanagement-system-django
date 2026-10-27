@@ -11,11 +11,18 @@
         <p class="text-slate-500 text-sm mt-1">Detailed log of recorded time entries across projects</p>
     </div>
     
-    <a href="{% url 'timesheet_create' %}" 
-       onclick="openModal(this.href); return false;"
-       class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-semibold shadow-sm transition-all hover:shadow-md flex items-center text-sm">
-        <i class="fas fa-plus mr-2"></i> Create Timesheet
-    </a>
+    <div class="flex items-center gap-2.5">
+        <button onclick="openModal('{% url 'timesheet_import' %}')"
+           class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-xl font-semibold shadow-xs transition-all hover:shadow-sm flex items-center text-sm">
+            <i class="fas fa-file-import mr-2 text-emerald-600"></i> Import Timesheets
+        </button>
+
+        <a href="{% url 'timesheet_create' %}" 
+           onclick="openModal(this.href); return false;"
+           class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-semibold shadow-sm transition-all hover:shadow-md flex items-center text-sm">
+            <i class="fas fa-plus mr-2"></i> Create Timesheet
+        </a>
+    </div>
 </div>
 
 <!-- Filters Bar -->
