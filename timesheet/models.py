@@ -469,6 +469,12 @@ class Task(models.Model):
         default="PENDING"
     )
 
+    pending_reason = models.TextField(
+        blank=True,
+        default="",
+        help_text="Required when task status is Pending"
+    )
+
     estimated_hours = models.DecimalField(
         max_digits=5,
         decimal_places=2,
