@@ -138,6 +138,19 @@
 
         </div>
 
+        {% if task.status == 'PENDING' and task.pending_reason %}
+        <!-- Pending Reason Alert -->
+        <div class="mt-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <i class="fas fa-comment-dots"></i>
+            </div>
+            <div>
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-0.5">Why is it pending?</h4>
+                <p class="text-sm text-amber-950 whitespace-pre-wrap">{{ task.pending_reason }}</p>
+            </div>
+        </div>
+        {% endif %}
+
         <!-- Description -->
         <div class="mt-6">
             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">

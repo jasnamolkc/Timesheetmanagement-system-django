@@ -385,12 +385,17 @@ class TaskForm(forms.ModelForm):
             "milestone",
             "assigned_to",
             "status",
+            "pending_reason",
             "estimated_hours",
             "due_date"
         ]
         widgets = {
             "due_date": forms.DateInput(attrs={"type": "date"}),
             "description": forms.Textarea(attrs={"rows": 3}),
+            "pending_reason": forms.Textarea(attrs={
+                "rows": 2,
+                "placeholder": "Explain why this task is pending (e.g. waiting for API credentials)..."
+            }),
         }
 
     def __init__(self, *args, **kwargs):
@@ -435,6 +440,19 @@ class TaskForm(forms.ModelForm):
                 field.widget.attrs.update({
                     "class": "w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-2xs"
                 })
+
+    def clean(self):
+        cleaned_data = super().clean()
+        status = cleaned_data.get("status")
+        pending_reason = (cleaned_data.get("pending_reason") or "").strip()
+
+        if status == "PENDING" and not pending_reason:
+            self.add_error(
+                "pending_reason",
+                "Please provide a reason why this task is pending."
+            )
+        cleaned_data["pending_reason"] = pending_reason
+        return cleaned_data
 
 class MilestoneForm(forms.ModelForm):
     class Meta:
