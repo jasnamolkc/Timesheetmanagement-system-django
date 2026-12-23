@@ -8,7 +8,7 @@
     <!-- LEFT: Title & Back -->
     <div class="flex items-center space-x-3">
         <a href="{% url 'timesheet_filter_list' %}"
-           class="p-2 text-slate-500 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors text-sm shadow-xs flex items-center">
+            class="p-2 text-slate-500 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors text-sm shadow-xs flex items-center">
             <i class="fas fa-arrow-left"></i>
         </a>
         <div>
@@ -23,19 +23,19 @@
     <div class="flex gap-3 items-center w-full sm:w-auto">
 
         <a href="{% url 'timesheet_calendar' %}"
-           class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl flex items-center text-sm shadow-sm transition-colors flex-1 sm:flex-none justify-center">
+            class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl flex items-center text-sm shadow-sm transition-colors flex-1 sm:flex-none justify-center">
             <i class="fas fa-calendar-alt mr-2"></i>
             Calendar Summary
         </a>
 
         <button onclick="openModal('{% url 'timesheet_create' %}')"
-                class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl flex items-center text-sm shadow-sm transition-colors flex-1 sm:flex-none justify-center">
+            class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl flex items-center text-sm shadow-sm transition-colors flex-1 sm:flex-none justify-center">
             <i class="fas fa-plus mr-2"></i>
             Create
         </button>
 
         <button onclick="openSummaryModal()"
-                class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-xl flex items-center text-sm shadow-sm transition-colors flex-1 sm:flex-none justify-center">
+            class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-xl flex items-center text-sm shadow-sm transition-colors flex-1 sm:flex-none justify-center">
             <i class="fas fa-chart-bar mr-2 text-slate-300"></i>
             Summary
         </button>
@@ -50,14 +50,13 @@
     <!-- Search -->
     <div class="relative flex-1 min-w-[220px]">
         <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-        <input id="search"
-               placeholder="Search project, task, employee..."
-               class="bg-white border border-slate-300 text-slate-900 pl-10 pr-4 py-2 rounded-xl text-sm w-full focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+        <input id="search" placeholder="Search project, task, employee..."
+            class="bg-white border border-slate-300 text-slate-900 pl-10 pr-4 py-2 rounded-xl text-sm w-full focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
     </div>
 
     <!-- Billable Filter -->
     <select id="filter"
-            class="bg-white border border-slate-300 text-slate-900 px-3 py-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500">
+        class="bg-white border border-slate-300 text-slate-900 px-3 py-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500">
         <option value="">All Billable Status</option>
         <option value="Yes">Billable Only</option>
         <option value="No">Non-Billable Only</option>
@@ -65,12 +64,12 @@
 
     <!-- Employee Filter -->
     <select id="employeeFilter"
-            class="bg-white border border-slate-300 text-slate-900 px-3 py-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500">
+        class="bg-white border border-slate-300 text-slate-900 px-3 py-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500">
         <option value="">All Employees</option>
         {% for emp in all_employees %}
-            <option value="{{ emp.user.username }}">
-                {{ emp.user.get_full_name|default:emp.user.username }}
-            </option>
+        <option value="{{ emp.user.username }}">
+            {{ emp.user.get_full_name|default:emp.user.username }}
+        </option>
         {% endfor %}
     </select>
 
@@ -99,23 +98,28 @@
                 <tr class="hover:bg-slate-50/70 transition-colors">
                     <td class="px-6 py-4 text-slate-600 whitespace-nowrap">{{ entry.date|date:"d M Y" }}</td>
                     <td class="px-6 py-4 text-blue-600 font-bold whitespace-nowrap">{{ entry.project.name }}</td>
-                    <td class="px-6 py-4 font-medium text-slate-900 whitespace-nowrap">{{ entry.employee.user.username}}</td>
+                    <td class="px-6 py-4 font-medium text-slate-900 whitespace-nowrap">{{ entry.employee.user.username}}
+                    </td>
                     <td class="px-6 py-4 font-medium text-slate-800">{{ entry.task.title}}</td>
                     <td class="px-6 py-4 text-center text-slate-500 font-medium">{{ entry.task.estimated_hours }}</td>
                     <td class="px-6 py-4 text-center font-bold text-slate-900">{{ entry.hours }}</td>
                     <td class="px-6 py-4 text-center text-slate-500 font-medium">{{ entry.pending_hours }}</td>
                     <td class="px-6 py-4 text-center whitespace-nowrap">
                         {% if entry.billable %}
-                            <span class="px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200">Yes</span>
+                        <span
+                            class="px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200">Yes</span>
                         {% else %}
-                            <span class="px-2.5 py-1 text-xs font-semibold bg-slate-100 text-slate-600 rounded-full border border-slate-200">No</span>
+                        <span
+                            class="px-2.5 py-1 text-xs font-semibold bg-slate-100 text-slate-600 rounded-full border border-slate-200">No</span>
                         {% endif %}
                     </td>
                     <td class="px-6 py-4 text-right whitespace-nowrap space-x-2">
-                        <a href="{% url 'timesheet_edit' entry.pk %}" title="Edit" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
+                        <a href="{% url 'timesheet_edit' entry.pk %}" title="Edit"
+                            class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
                             <i class="fas fa-edit"></i>
                         </a>
-                        <a href="{% url 'timesheet_delete' entry.pk %}" title="Delete" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                        <a href="{% url 'timesheet_delete' entry.pk %}" title="Delete"
+                            class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
                             <i class="fas fa-trash"></i>
                         </a>
                     </td>
@@ -135,9 +139,9 @@
 
 <!-- Summary Modal -->
 <div id="summaryModal"
-     class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl p-6 w-full max-w-xl border border-slate-200 shadow-2xl transform transition-all scale-95 opacity-0"
-         id="summaryContent">
+        id="summaryContent">
 
         <!-- Header -->
         <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-100">
@@ -149,21 +153,21 @@
         <div class="flex flex-col sm:flex-row gap-3 mb-4">
             {% if can_manage %}
             <select id="summaryEmployee"
-                    class="bg-white border border-slate-300 text-slate-900 px-3 py-2 rounded-xl text-sm w-full sm:w-1/2 focus:ring-2 focus:ring-blue-500">
+                class="bg-white border border-slate-300 text-slate-900 px-3 py-2 rounded-xl text-sm w-full sm:w-1/2 focus:ring-2 focus:ring-blue-500">
                 <option value="">Select Employee</option>
                 {% for emp in all_employees %}
-                    <option value="{{ emp.id }}">{{ emp.user.get_full_name|default:emp.user.username }}</option>
+                <option value="{{ emp.id }}">{{ emp.user.get_full_name|default:emp.user.username }}</option>
                 {% endfor %}
             </select>
             {% endif %}
 
             <input type="date" id="summaryDate"
-                   class="bg-white border border-slate-300 text-slate-900 px-3 py-2 rounded-xl text-sm w-full sm:w-1/2 focus:ring-2 focus:ring-blue-500">
+                class="bg-white border border-slate-300 text-slate-900 px-3 py-2 rounded-xl text-sm w-full sm:w-1/2 focus:ring-2 focus:ring-blue-500">
         </div>
 
         <!-- Load Button -->
         <button onclick="loadSummary()"
-                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl text-sm mb-4 shadow-xs transition-colors">
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl text-sm mb-4 shadow-xs transition-colors">
             Load Summary
         </button>
 
@@ -193,13 +197,16 @@
 <div class="mt-6 flex justify-center">
     <nav class="flex space-x-2">
         {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}" class="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-xl hover:bg-slate-50 transition-colors">
+        <a href="?page={{ page_obj.previous_page_number }}"
+            class="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-xl hover:bg-slate-50 transition-colors">
             Previous
         </a>
         {% endif %}
-        <span class="px-4 py-2 bg-blue-600 text-white font-bold rounded-xl text-sm shadow-xs">{{ page_obj.number }}</span>
+        <span class="px-4 py-2 bg-blue-600 text-white font-bold rounded-xl text-sm shadow-xs">{{ page_obj.number
+            }}</span>
         {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}" class="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-xl hover:bg-slate-50 transition-colors">
+        <a href="?page={{ page_obj.next_page_number }}"
+            class="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-xl hover:bg-slate-50 transition-colors">
             Next
         </a>
         {% endif %}
@@ -208,120 +215,120 @@
 {% endif %}
 
 <script>
-const search = document.getElementById("search");
-const filter = document.getElementById("filter");
-const employeeFilter = document.getElementById("employeeFilter");
-const container = document.querySelector("tbody");
+    const search = document.getElementById("search");
+    const filter = document.getElementById("filter");
+    const employeeFilter = document.getElementById("employeeFilter");
+    const container = document.querySelector("tbody");
 
-let noDataRow = document.createElement("tr");
-noDataRow.innerHTML = `<td colspan="9" class="text-center text-slate-400 py-8">No data found matching your search.</td>`;
-noDataRow.style.display = "none";
-container.appendChild(noDataRow);
+    let noDataRow = document.createElement("tr");
+    noDataRow.innerHTML = `<td colspan="9" class="text-center text-slate-400 py-8">No data found matching your search.</td>`;
+    noDataRow.style.display = "none";
+    container.appendChild(noDataRow);
 
-function filterTimesheets() {
-    const s = search.value.toLowerCase();
-    const f = filter.value;
-    const emp = employeeFilter ? employeeFilter.value.toLowerCase() : "";
+    function filterTimesheets() {
+        const s = search.value.toLowerCase();
+        const f = filter.value;
+        const emp = employeeFilter ? employeeFilter.value.toLowerCase() : "";
 
-    let visible = 0;
+        let visible = 0;
 
-    container.querySelectorAll("tr").forEach(row => {
-        const cells = row.querySelectorAll("td");
-        if (cells.length === 0) return;
-        const project = cells[1] ? cells[1].innerText.toLowerCase() : "";
-        const employee = cells[2] ? cells[2].innerText.toLowerCase() : "";
-        const task = cells[3] ? cells[3].innerText.toLowerCase() : "";
-        const billable = cells[7] ? cells[7].innerText.trim() : "";
+        container.querySelectorAll("tr").forEach(row => {
+            const cells = row.querySelectorAll("td");
+            if (cells.length === 0) return;
+            const project = cells[1] ? cells[1].innerText.toLowerCase() : "";
+            const employee = cells[2] ? cells[2].innerText.toLowerCase() : "";
+            const task = cells[3] ? cells[3].innerText.toLowerCase() : "";
+            const billable = cells[7] ? cells[7].innerText.trim() : "";
 
-        const matchSearch =
-            project.includes(s) ||
-            employee.includes(s) ||
-            task.includes(s);
-        const matchBillable = f === "" || billable === f;
-        const matchEmployee = emp === "" || employee === emp;
+            const matchSearch =
+                project.includes(s) ||
+                employee.includes(s) ||
+                task.includes(s);
+            const matchBillable = f === "" || billable === f;
+            const matchEmployee = emp === "" || employee === emp;
 
-        if (matchSearch && matchBillable && matchEmployee) {
-            row.style.display = "";
-            visible++;
-        } else {
-            row.style.display = "none";
-        }
-    });
+            if (matchSearch && matchBillable && matchEmployee) {
+                row.style.display = "";
+                visible++;
+            } else {
+                row.style.display = "none";
+            }
+        });
 
-    noDataRow.style.display = (visible === 0) ? "" : "none";
-}
-
-search.addEventListener("keyup", filterTimesheets);
-filter.addEventListener("change", filterTimesheets);
-if (employeeFilter) {
-    employeeFilter.addEventListener("change", filterTimesheets);
-}
-
-function openSummaryModal() {
-    const modal = document.getElementById("summaryModal");
-    const content = document.getElementById("summaryContent");
-
-    modal.classList.remove("hidden");
-
-    setTimeout(() => {
-        content.classList.remove("scale-95", "opacity-0");
-        content.classList.add("scale-100", "opacity-100");
-    }, 10);
-}
-
-function closeSummaryModal() {
-    const modal = document.getElementById("summaryModal");
-    const content = document.getElementById("summaryContent");
-
-    content.classList.add("scale-95", "opacity-0");
-
-    setTimeout(() => {
-        modal.classList.add("hidden");
-    }, 200);
-}
-
-function loadSummary() {
-    const empEl = document.getElementById("summaryEmployee");
-    const employeeId = empEl ? empEl.value : null;
-    const date = document.getElementById("summaryDate").value;
-
-    if (!date) {
-        const body = document.getElementById("summaryBody");
-        if (body) {
-            body.innerHTML = `<tr><td colspan="2" class="text-center text-rose-600 font-semibold py-4">Please select a date first.</td></tr>`;
-        }
-        return;
+        noDataRow.style.display = (visible === 0) ? "" : "none";
     }
 
-    let url = `/timesheet/day-details/?date=${date}`;
-    if (employeeId) {
-        url += `&employee_id=${employeeId}`;
+    search.addEventListener("keyup", filterTimesheets);
+    filter.addEventListener("change", filterTimesheets);
+    if (employeeFilter) {
+        employeeFilter.addEventListener("change", filterTimesheets);
     }
 
-    fetch(url)
-    .then(res => res.json())
-    .then(data => {
-        const body = document.getElementById("summaryBody");
-        body.innerHTML = "";
+    function openSummaryModal() {
+        const modal = document.getElementById("summaryModal");
+        const content = document.getElementById("summaryContent");
 
-        if (data.tasks.length === 0) {
-            body.innerHTML = `<tr>
+        modal.classList.remove("hidden");
+
+        setTimeout(() => {
+            content.classList.remove("scale-95", "opacity-0");
+            content.classList.add("scale-100", "opacity-100");
+        }, 10);
+    }
+
+    function closeSummaryModal() {
+        const modal = document.getElementById("summaryModal");
+        const content = document.getElementById("summaryContent");
+
+        content.classList.add("scale-95", "opacity-0");
+
+        setTimeout(() => {
+            modal.classList.add("hidden");
+        }, 200);
+    }
+
+    function loadSummary() {
+        const empEl = document.getElementById("summaryEmployee");
+        const employeeId = empEl ? empEl.value : null;
+        const date = document.getElementById("summaryDate").value;
+
+        if (!date) {
+            const body = document.getElementById("summaryBody");
+            if (body) {
+                body.innerHTML = `<tr><td colspan="2" class="text-center text-rose-600 font-semibold py-4">Please select a date first.</td></tr>`;
+            }
+            return;
+        }
+
+        let url = `/timesheet/day-details/?date=${date}`;
+        if (employeeId) {
+            url += `&employee_id=${employeeId}`;
+        }
+
+        fetch(url)
+            .then(res => res.json())
+            .then(data => {
+                const body = document.getElementById("summaryBody");
+                body.innerHTML = "";
+
+                if (data.tasks.length === 0) {
+                    body.innerHTML = `<tr>
                 <td colspan="2" class="text-center text-slate-400 py-4">No summary data found for this date</td>
             </tr>`;
-        }
+                }
 
-        data.tasks.forEach(t => {
-            body.innerHTML += `
+                data.tasks.forEach(t => {
+                    body.innerHTML += `
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-2 text-slate-800">${t.task}</td>
                     <td class="px-4 py-2 text-right font-bold text-blue-600">${t.hours} hrs</td>
                 </tr>
             `;
-        });
+                });
 
-        document.getElementById("summaryTotal").innerText = data.total_hours;
-    });
-}
+                document.getElementById("summaryTotal").innerText = data.total_hours;
+            });
+    }
 </script>
 
 {% endblock %}
