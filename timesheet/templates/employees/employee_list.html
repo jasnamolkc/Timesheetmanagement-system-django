@@ -143,10 +143,13 @@
                     <td class="px-6 py-4 text-right whitespace-nowrap">
                         <div class="flex items-center justify-end gap-2">
                             {% if emp.status == "PENDING" %}
-                            <a href="{% url 'approve_employee' emp.id %}"
-                               class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs transition-colors shadow-xs">
-                                Approve
-                            </a>
+                            <form method="post" action="{% url 'approve_employee' emp.id %}" class="inline">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs transition-colors shadow-xs cursor-pointer">
+                                    Approve
+                                </button>
+                            </form>
                             {% endif %}
                             
                             <button type="button" onclick="openEditPasswordModal('{{ emp.id }}', '{{ emp.user.username }}', '{{ emp.user.get_full_name|default:emp.user.username }}')"

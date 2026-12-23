@@ -7,14 +7,17 @@
 <div class="ui-card mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
     <div>
         <div class="flex items-center gap-2 mb-1.5">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/70">
+            <span
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/70">
                 <i class="fas fa-file-invoice text-blue-500"></i> Analytics & Billing
             </span>
         </div>
         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Summary Report</h2>
-        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Analytical breakdown of billable vs non-billable hours by project & employee</p>
+        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Analytical breakdown of billable vs non-billable hours by
+            project & employee</p>
     </div>
-    <a href="{% url 'export_csv' %}?start_date={{ start_date }}&end_date={{ end_date }}" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-bold shadow-xs hover:shadow-sm transition-all flex items-center text-xs gap-2">
+    <a href="{% url 'export_csv' %}?start_date={{ start_date }}&end_date={{ end_date }}"
+        class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-bold shadow-xs hover:shadow-sm transition-all flex items-center text-xs gap-2">
         <i class="fas fa-file-csv"></i> Export CSV
     </a>
 </div>
@@ -24,13 +27,16 @@
     <form method="get" class="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-4">
         <div class="w-full sm:w-auto">
             <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase">Start Date</label>
-            <input type="date" name="start_date" value="{{ start_date }}" class="w-full sm:w-auto bg-white border border-slate-300 text-slate-900 rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+            <input type="date" name="start_date" value="{{ start_date }}"
+                class="w-full sm:w-auto bg-white border border-slate-300 text-slate-900 rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500">
         </div>
         <div class="w-full sm:w-auto">
             <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase">End Date</label>
-            <input type="date" name="end_date" value="{{ end_date }}" class="w-full sm:w-auto bg-white border border-slate-300 text-slate-900 rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+            <input type="date" name="end_date" value="{{ end_date }}"
+                class="w-full sm:w-auto bg-white border border-slate-300 text-slate-900 rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500">
         </div>
-        <button type="submit" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-xl transition-colors font-semibold text-sm shadow-xs cursor-pointer">
+        <button type="submit"
+            class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-xl transition-colors font-semibold text-sm shadow-xs cursor-pointer">
             Apply Filter
         </button>
     </form>
@@ -60,13 +66,15 @@
                             <span class="font-bold text-slate-900">{{ item.project__name }}</span>
                             <p class="text-xs text-slate-400 font-mono mt-0.5">{{ item.project__project_code }}</p>
                         </td>
-                        <td class="px-6 py-4 text-right font-semibold text-emerald-600">{{ item.billable_hours|default:0 }} hrs</td>
+                        <td class="px-6 py-4 text-right font-semibold text-emerald-600">{{ item.billable_hours|default:0
+                            }} hrs</td>
                         <td class="px-6 py-4 text-right text-slate-500">{{ item.non_billable_hours|default:0 }} hrs</td>
                         <td class="px-6 py-4 text-right font-extrabold text-slate-900">{{ item.total_hours }} hrs</td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="4" class="text-center py-10 text-slate-400">No project breakdown records found.</td>
+                        <td colspan="4" class="text-center py-10 text-slate-400">No project breakdown records found.
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -92,16 +100,23 @@
                     {% for item in employee_summary %}
                     <tr class="hover:bg-slate-50/70 transition-colors">
                         <td class="px-6 py-4 font-semibold text-slate-900 flex items-center gap-3">
-                            <div class="w-7 h-7 rounded-full bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center font-bold text-xs">
-                                {{ item.employee__user__first_name|default:item.employee__user__username|slice:":2"|upper }}
+                            <div
+                                class="w-7 h-7 rounded-full bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center font-bold text-xs">
+                                {{
+                                item.employee__user__first_name|default:item.employee__user__username|slice:":2"|upper
+                                }}
                             </div>
-                            <span>{% if item.employee__user__first_name or item.employee__user__last_name %}{{ item.employee__user__first_name }} {{ item.employee__user__last_name }}{% else %}{{ item.employee__user__username|default:"Unknown Employee" }}{% endif %}</span>
+                            <span>{% if item.employee__user__first_name or item.employee__user__last_name %}{{
+                                item.employee__user__first_name }} {{ item.employee__user__last_name }}{% else %}{{
+                                item.employee__user__username|default:"Unknown Employee" }}{% endif %}</span>
                         </td>
-                        <td class="px-6 py-4 text-right font-extrabold text-blue-600 text-base">{{ item.total_hours }} hrs</td>
+                        <td class="px-6 py-4 text-right font-extrabold text-blue-600 text-base">{{ item.total_hours }}
+                            hrs</td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="2" class="text-center py-10 text-slate-400">No employee breakdown records found.</td>
+                        <td colspan="2" class="text-center py-10 text-slate-400">No employee breakdown records found.
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView, TemplateView, View
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.urls import reverse_lazy, reverse
 from django.db.models import Sum, Count, Q
@@ -369,6 +370,7 @@ class ProjectUpdateView(ManagerRequiredMixin, AjaxTemplateMixin, UpdateView):
             return redirect(self.success_url)
 
         return self.form_invalid(form)
+@login_required
 def allocate_employee(request, project_id):
     project = get_object_or_404(Project, pk=project_id)
 
@@ -957,7 +959,7 @@ class ExportCSVView(ManagerRequiredMixin, View):
         return response
 from django.db.models import Q
 
-class EmployeeListView(ListView):
+class EmployeeListView(ManagerRequiredMixin, ListView):
     model = Employee
     template_name = "employees/employee_list.html"
     context_object_name = "employees"
@@ -983,10 +985,17 @@ class EmployeeListView(ListView):
 from django.shortcuts import redirect, get_object_or_404
 
 
+@login_required
+@require_POST
 def approve_employee(request, pk):
+    user = request.user
+    emp_user = getattr(user, 'employee', None)
+    if not (user.is_superuser or (emp_user and emp_user.role in ['ADMIN', 'MANAGER'])):
+        return HttpResponseForbidden("Only Admins and Managers can approve employees.")
     emp = get_object_or_404(Employee, pk=pk)
     emp.status = "APPROVED"
     emp.save()
+    messages.success(request, f"Approved {emp.user.get_full_name() or emp.user.username}.")
     return redirect("employee_list")
 
 
@@ -1035,6 +1044,7 @@ from django.utils import timezone
 from django.db.models import Q
 from .models import Task, Project, ProjectAllocation
 
+@login_required
 def task_page(request):
     user = request.user
     employee = getattr(user, "employee", None)
@@ -1083,6 +1093,7 @@ class TaskDetailView(LoginRequiredMixin, DetailView):
         return Task.objects.select_related("project", "assigned_to", "milestone").filter(
             Q(assigned_to=employee) | Q(created_by=user)
         )
+@login_required
 def task_list(request):
 
     search = request.GET.get("search")
@@ -1280,6 +1291,7 @@ class TaskUpdateView(LoginRequiredMixin, UpdateView):
             return ["tasks/modal_form.html"]
         return [self.template_name]
 
+@login_required
 def task_delete(request, id):
 
     task = get_object_or_404(Task, id=id)
@@ -1299,7 +1311,7 @@ from django.utils import timezone
 from django.db.models import Q
 from .models import TimesheetEntry, Project, ProjectAllocation
 
-class TimesheetListView(ListView):
+class TimesheetListView(LoginRequiredMixin, ListView):
     model = TimesheetEntry
     template_name = "timesheet/list.html"
     context_object_name = "entries"
@@ -1465,6 +1477,7 @@ class TimesheetCreateView(LoginRequiredMixin, CreateView):
 #         "tasks": [{"id": t.id, "name": t.name} for t in tasks]
 #     }
 #     return JsonResponse(data)
+@login_required
 def tasks_by_project(request, project_id):
     try:
         tasks = Task.objects.filter(project_id=project_id).exclude(status='COMPLETED').values('id', 'title')
@@ -1475,6 +1488,7 @@ def tasks_by_project(request, project_id):
         return JsonResponse({'error': str(e)}, status=500)
 
 
+@login_required
 def milestone_list(request):
     milestones = Milestone.objects.select_related("project").order_by("due_date")
     projects = Project.objects.filter(milestones__isnull=False).distinct().order_by("name")
@@ -1485,7 +1499,13 @@ def milestone_list(request):
     })
 
 
+@login_required
 def milestone_create(request):
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+    if not is_admin:
+        return HttpResponseForbidden("Only Admins and Managers can create milestones.")
 
     form = MilestoneForm(request.POST or None)
 
@@ -1496,9 +1516,14 @@ def milestone_create(request):
     return render(request, "milestones/milestone_form.html", {"form": form})
 
 
+@login_required
 def milestone_update(request, pk):
-
     milestone = get_object_or_404(Milestone, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+    if not is_admin:
+        return HttpResponseForbidden("Only Admins and Managers can edit milestones.")
 
     form = MilestoneForm(request.POST or None, instance=milestone)
 
@@ -1509,15 +1534,21 @@ def milestone_update(request, pk):
     return render(request, "milestones/milestone_form.html", {"form": form})
 
 
+@login_required
 def milestone_delete(request, pk):
-
     milestone = get_object_or_404(Milestone, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+    if not is_admin:
+        return HttpResponseForbidden("Only Admins and Managers can delete milestones.")
 
     if request.method == "POST":
         milestone.delete()
         return redirect("milestone_list")
 
     return render(request, "confirm_delete.html", {"object": milestone})
+@login_required
 def milestones_by_project(request, project_id):
 
     milestones = Milestone.objects.filter(project_id=project_id)
@@ -1533,6 +1564,7 @@ def milestones_by_project(request, project_id):
     }
 
     return JsonResponse(data)
+@login_required
 def employees_by_project(request, project_id):
 
     allocations = ProjectAllocation.objects.select_related(
@@ -1554,6 +1586,7 @@ def employees_by_project(request, project_id):
 from django.views.decorators.http import require_POST
 
 @require_POST
+@login_required
 def delete_task_image(request, pk):
 
     image = TaskImage.objects.get(pk=pk)
@@ -1604,6 +1637,7 @@ def project_documents(request, pk):
         "tab_perms": tab_perms,
         "is_admin": is_admin,
     })
+@login_required
 def document_create(request, project_id):
 
     form = DocumentForm(request.POST or None, request.FILES or None)
@@ -1626,7 +1660,12 @@ def document_create(request, project_id):
 # views.py
 from .utils import generate_all_posters
 
+@login_required
 def create_poster(request):
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    if not (user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])):
+        return HttpResponseForbidden("Only Admins and Managers can access Poster Generator.")
     if request.method == 'POST':
         form = PosterForm(request.POST, request.FILES)
         if form.is_valid():
@@ -1638,12 +1677,22 @@ def create_poster(request):
 
     # ✅ ALWAYS return response
     return render(request, 'poster/create_poster.html', {'form': form})
+@login_required
 def poster_detail(request, pk):
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    if not (user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])):
+        return HttpResponseForbidden("Only Admins and Managers can access Poster Generator.")
     poster = get_object_or_404(Poster, pk=pk)
     return render(request, 'poster/poster_detail.html', {'poster': poster})
 import zipfile
 
+@login_required
 def download_all(request, pk):
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    if not (user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])):
+        return HttpResponseForbidden("Only Admins and Managers can access Poster Generator.")
     poster = get_object_or_404(Poster, pk=pk)
 
     response = HttpResponse(content_type='application/zip')
@@ -1663,7 +1712,12 @@ def download_all(request, pk):
     zip_file.close()
     return response
 # views.py
+@login_required
 def poster_list(request):
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    if not (user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])):
+        return HttpResponseForbidden("Only Admins and Managers can access Poster Generator.")
     posters = Poster.objects.all().order_by('-id')
     return render(request, 'poster/poster_list.html', {'posters': posters})
 from django.shortcuts import render, redirect
@@ -1671,7 +1725,12 @@ from .forms import VideoPosterForm
 from .utils import generate_video_posters,generate_video_thumbnail
 
 
+@login_required
 def create_video_poster(request):
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    if not (user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])):
+        return HttpResponseForbidden("Only Admins and Managers can access Poster Generator.")
     if request.method == 'POST':
         form = VideoPosterForm(request.POST, request.FILES)
 
@@ -1691,9 +1750,15 @@ def create_video_poster(request):
         form = VideoPosterForm()
 
     return render(request, 'poster/create_video.html', {'form': form})
+@login_required
 def poster_video_detail(request, pk):
-    poster = Poster.objects.get(pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    if not (user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])):
+        return HttpResponseForbidden("Only Admins and Managers can access Poster Generator.")
+    poster = get_object_or_404(Poster, pk=pk)
     return render(request, 'poster/poster_video_detail.html', {'poster': poster})
+@login_required
 def timesheet_day_details(request):
     employee_id = request.GET.get("employee_id")
     date = request.GET.get("date")
@@ -1732,6 +1797,7 @@ from django.shortcuts import render
 from .models import TimesheetEntry, Employee
 
 
+@login_required
 def timesheet_filter_list(request):
     date = request.GET.get("date")
     employee_id = request.GET.get("employee")
@@ -1810,6 +1876,7 @@ def timesheet_filter_list(request):
 import calendar
 from datetime import date, datetime
 
+@login_required
 def timesheet_calendar_view(request):
     user = request.user
     today = timezone.now().date()
@@ -1935,6 +2002,7 @@ def timesheet_calendar_view(request):
     return render(request, 'timesheet/calendar.html', context)
 
 
+@login_required
 def timesheet_day_modal_view(request):
     date_str = request.GET.get('date')
     employee_id = request.GET.get('employee_id')
