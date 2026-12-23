@@ -1,0 +1,545 @@
+{% extends "base.html" %}
+
+{% block title %}{{ project.name }} - Project{% endblock %}
+
+{% block content %}
+
+<!-- Breadcrumb -->
+<div class="flex items-center gap-2 text-xs text-slate-400 mb-4 font-medium flex-wrap">
+    <a href="{% url 'project_list' %}" class="hover:text-blue-600 transition-colors">Projects</a>
+    <i class="fas fa-chevron-right text-[10px]"></i>
+    <span class="font-mono text-slate-500">{{ project.project_code }}</span>
+    <i class="fas fa-chevron-right text-[10px]"></i>
+    <span class="text-slate-700 font-bold">{{ project.name }}</span>
+</div>
+
+<!-- Header Card with Named Action Buttons & Named Tabs -->
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs mb-6 overflow-hidden">
+    <div class="p-5 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <div class="min-w-0">
+            <div class="flex items-center gap-2 mb-2 flex-wrap">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg border
+                    {% if project.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border-emerald-200
+                    {% elif project.status == 'DEPLOYMENT' %}bg-purple-50 text-purple-700 border-purple-200
+                    {% elif project.status == 'TESTING' %}bg-amber-50 text-amber-700 border-amber-200
+                    {% elif project.status == 'DEVELOPMENT' %}bg-blue-50 text-blue-700 border-blue-200
+                    {% else %}bg-slate-100 text-slate-700 border-slate-200{% endif %}">
+                    Stage {{ current_step }}/5 • {{ project.get_status_display }}
+                </span>
+                <span class="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200">
+                    {{ project.project_code }}
+                </span>
+                {% if project.is_archived %}
+                <span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-lg border border-amber-300">
+                    Archived
+                </span>
+                {% endif %}
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                {{ project.name }}
+            </h1>
+            <p class="text-slate-500 text-xs sm:text-sm mt-1">
+                {{ project.description|default:"No project description provided." }}
+            </p>
+        </div>
+
+        <!-- Named Action Buttons -->
+        <div class="flex items-center gap-2 flex-wrap shrink-0">
+            {% if is_admin %}
+            <button type="button" onclick="openModal('{% url 'project_edit' project.pk %}')"
+                    class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2 rounded-xl text-xs shadow-2xs inline-flex items-center gap-1.5 cursor-pointer">
+                <i class="fas fa-pen-to-square text-slate-500"></i> Edit
+            </button>
+            <form method="post" action="{% url 'project_archive' project.pk %}" class="inline"
+                  onsubmit="return confirm('{% if project.is_archived %}Unarchive{% else %}Archive{% endif %} {{ project.name|escapejs }}?');">
+                {% csrf_token %}
+                <button type="submit"
+                        class="bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 font-bold px-3.5 py-2 rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer">
+                    <i class="fas {% if project.is_archived %}fa-box-open{% else %}fa-box-archive{% endif %}"></i>
+                    {% if project.is_archived %}Unarchive{% else %}Archive{% endif %}
+                </button>
+            </form>
+            {% endif %}
+            <button type="button" onclick="openModal('{% url 'task_create' %}?project={{ project.pk }}')"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-xs inline-flex items-center gap-1.5 cursor-pointer">
+                <i class="fas fa-plus"></i> Add Task
+            </button>
+        </div>
+    </div>
+
+    <!-- Named Tabs Bar -->
+    <div class="border-t border-slate-100 px-3 sm:px-6 bg-slate-50/40 overflow-x-auto">
+        <nav class="flex items-center gap-1 min-w-max">
+            <a href="?tab=overview"
+               class="px-3.5 py-3 text-xs font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap {% if active_tab == 'overview' %}border-blue-600 text-blue-700{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
+                <i class="fas fa-table-columns"></i> Overview
+            </a>
+            <a href="?tab=tasks"
+               class="px-3.5 py-3 text-xs font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap {% if active_tab == 'tasks' %}border-blue-600 text-blue-700{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
+                <i class="fas fa-list-check"></i> Tasks
+                <span class="bg-slate-200/80 text-slate-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{{ total_tasks }}</span>
+            </a>
+            <a href="?tab=milestones"
+               class="px-3.5 py-3 text-xs font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap {% if active_tab == 'milestones' %}border-blue-600 text-blue-700{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
+                <i class="fas fa-flag-checkered"></i> Milestones
+                <span class="bg-slate-200/80 text-slate-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{{ milestones.count }}</span>
+            </a>
+            <a href="?tab=team"
+               class="px-3.5 py-3 text-xs font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap {% if active_tab == 'team' %}border-blue-600 text-blue-700{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
+                <i class="fas fa-users"></i> Team
+                <span class="bg-slate-200/80 text-slate-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{{ allocations.count }}</span>
+            </a>
+            <a href="?tab=documents"
+               class="px-3.5 py-3 text-xs font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap {% if active_tab == 'documents' %}border-blue-600 text-blue-700{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
+                <i class="fas fa-file-alt"></i> Documents
+                <span class="bg-slate-200/80 text-slate-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{{ documents.count }}</span>
+            </a>
+            {% if tab_perms.servers %}
+            <a href="?tab=credentials"
+               class="px-3.5 py-3 text-xs font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap {% if active_tab == 'credentials' %}border-blue-600 text-blue-700{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
+                <i class="fas fa-lock text-amber-600"></i> Credentials
+                <span class="bg-slate-200/80 text-slate-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{{ active_servers_count }}</span>
+            </a>
+            {% endif %}
+            {% if tab_perms.bugs %}
+            <a href="?tab=bugs"
+               class="px-3.5 py-3 text-xs font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap {% if active_tab == 'bugs' %}border-rose-600 text-rose-700{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}">
+                <i class="fas fa-bug text-rose-500"></i> Bugs
+                <span class="{% if open_bugs_count > 0 %}bg-rose-100 text-rose-700{% else %}bg-slate-200/80 text-slate-700{% endif %} text-[10px] font-bold px-1.5 py-0.5 rounded-full">{{ open_bugs_count }}</span>
+            </a>
+            {% endif %}
+        </nav>
+    </div>
+</div>
+
+<!-- 3 KPI Summary Cards under the Tabs -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <!-- Tasks Done -->
+    <div class="metric-card">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Tasks Done</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center">
+                <i class="fas fa-check text-xs"></i>
+            </span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+            <h3 class="text-2xl font-black text-slate-900">{{ completed_tasks }} / {{ total_tasks }}</h3>
+            <span class="text-xs font-bold text-emerald-600">{{ tasks_done_pct }}%</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div class="bg-emerald-500 h-2 rounded-full transition-all" style="width: {{ tasks_done_pct }}%;"></div>
+        </div>
+    </div>
+
+    <!-- Hours Used -->
+    <div class="metric-card">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Hours Used</span>
+            <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center">
+                <i class="fas fa-clock text-xs"></i>
+            </span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+            <h3 class="text-2xl font-black text-slate-900">{{ total_logged|floatformat:1 }} <span class="text-sm font-bold text-slate-400">/ {{ total_est|floatformat:1 }} hrs</span></h3>
+            <span class="text-xs font-bold text-blue-600">{{ hours_used_pct }}%</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div class="bg-blue-600 h-2 rounded-full transition-all" style="width: {{ hours_used_pct }}%;"></div>
+        </div>
+    </div>
+
+    <!-- Overdue Tasks -->
+    <div class="metric-card">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Overdue Tasks</span>
+            <span class="w-8 h-8 rounded-lg {% if overdue_tasks_count > 0 %}bg-rose-50 text-rose-600 border-rose-100{% else %}bg-slate-50 text-slate-400 border-slate-100{% endif %} border flex items-center justify-center">
+                <i class="fas fa-triangle-exclamation text-xs"></i>
+            </span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-1">
+            <h3 class="text-2xl font-black {% if overdue_tasks_count > 0 %}text-rose-600{% else %}text-slate-900{% endif %}">{{ overdue_tasks_count }}</h3>
+        </div>
+        <p class="text-xs {% if overdue_tasks_count > 0 %}text-rose-600 font-semibold{% else %}text-slate-400{% endif %}">
+            {% if overdue_tasks_count > 0 %}Needs attention{% else %}All tasks on schedule{% endif %}
+        </p>
+    </div>
+</div>
+
+<!-- TAB CONTENT -->
+
+{% if active_tab == 'overview' %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left: Lifecycle Stepper & Recent Tasks -->
+    <div class="lg:col-span-2 space-y-6">
+        <div class="ui-card">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5 pb-3 border-b border-slate-100">
+                <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <i class="fas fa-diagram-project text-blue-600"></i> Lifecycle Progress
+                </h2>
+                {% if is_admin %}
+                <form action="{% url 'project_update_stage' project.id %}" method="post" class="flex items-center gap-2">
+                    {% csrf_token %}
+                    <select name="status" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800">
+                        <option value="REQUIREMENT_ANALYSIS" {% if project.status == 'REQUIREMENT_ANALYSIS' %}selected{% endif %}>1. Requirement Analysis</option>
+                        <option value="DEVELOPMENT" {% if project.status == 'DEVELOPMENT' %}selected{% endif %}>2. Development</option>
+                        <option value="TESTING" {% if project.status == 'TESTING' %}selected{% endif %}>3. Testing & QA</option>
+                        <option value="DEPLOYMENT" {% if project.status == 'DEPLOYMENT' %}selected{% endif %}>4. Deployment</option>
+                        <option value="COMPLETED" {% if project.status == 'COMPLETED' %}selected{% endif %}>5. Completed</option>
+                    </select>
+                </form>
+                {% endif %}
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                {% for s in stages %}
+                <div class="flex flex-col items-center text-center p-2.5 rounded-xl border {% if s.state == 'current' %}bg-blue-50/70 border-blue-200{% elif s.state == 'completed' %}bg-emerald-50/60 border-emerald-200{% else %}bg-slate-50 border-slate-100{% endif %}">
+                    <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold mb-1.5 {% if s.state == 'completed' %}bg-emerald-600 text-white{% elif s.state == 'current' %}bg-blue-600 text-white{% else %}bg-slate-200 text-slate-500{% endif %}">
+                        {% if s.state == 'completed' %}<i class="fas fa-check"></i>{% else %}{{ s.step }}{% endif %}
+                    </span>
+                    <span class="text-[11px] font-bold {% if s.state == 'current' %}text-blue-700{% elif s.state == 'completed' %}text-emerald-700{% else %}text-slate-400{% endif %}">{{ s.label }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="ui-card">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <h2 class="text-sm font-extrabold text-slate-900">Recent Tasks</h2>
+                <a href="?tab=tasks" class="text-xs font-bold text-blue-600 hover:text-blue-800">View All Tasks →</a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="text-slate-500 uppercase text-[10px] font-bold border-b border-slate-100">
+                        <tr>
+                            <th class="py-2 pr-3">Task</th>
+                            <th class="py-2 px-3">Assignee</th>
+                            <th class="py-2 px-3">Due Date</th>
+                            <th class="py-2 pl-3 text-right">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for t in recent_tasks %}
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="py-2.5 pr-3 font-bold text-slate-900">
+                                <a href="{% url 'task_detail' t.pk %}" class="hover:text-blue-600">{{ t.title }}</a>
+                            </td>
+                            <td class="py-2.5 px-3 text-slate-600">{% if t.assigned_to %}{{ t.assigned_to.user.get_full_name|default:t.assigned_to.user.username }}{% else %}Unassigned{% endif %}</td>
+                            <td class="py-2.5 px-3 {% if t.due_date and t.due_date < today and t.status != 'COMPLETED' %}text-rose-600 font-bold{% else %}text-slate-500{% endif %}">{{ t.due_date|date:"d M Y"|default:"—" }}</td>
+                            <td class="py-2.5 pl-3 text-right">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold {% if t.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700{% elif t.status == 'IN_PROGRESS' %}bg-blue-50 text-blue-700{% else %}bg-amber-50 text-amber-700{% endif %}">
+                                    {{ t.get_status_display }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="py-6 text-center text-slate-400 italic">No tasks created yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Team Summary & Quick Links -->
+    <div class="space-y-6">
+        <div class="ui-card">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <h2 class="text-sm font-extrabold text-slate-900">Project Team</h2>
+                <a href="?tab=team" class="text-xs font-bold text-blue-600 hover:text-blue-800">Manage →</a>
+            </div>
+            <div class="space-y-3">
+                {% for alloc in allocations|slice:":5" %}
+                <div class="flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 flex items-center justify-center font-bold text-[11px] shrink-0">
+                            {{ alloc.employee.user.first_name|default:alloc.employee.user.username|slice:":2"|upper }}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-bold text-slate-900 truncate">{{ alloc.employee.user.get_full_name|default:alloc.employee.user.username }}</p>
+                            <p class="text-[10px] text-slate-400 truncate">{{ alloc.role_in_project|default:alloc.employee.get_role_display }}</p>
+                        </div>
+                    </div>
+                    <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">{% if alloc.allocation_percentage is not None %}{{ alloc.allocation_percentage|floatformat:0 }}%{% else %}—{% endif %}</span>
+                </div>
+                {% empty %}
+                <p class="text-xs text-slate-400 italic py-4 text-center">No team members allocated yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% if is_admin %}
+        <div class="ui-card space-y-2.5">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Admin Shortcuts</h2>
+            <a href="{% url 'project_tab_permissions' project.pk %}" class="w-full px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-bold text-xs flex items-center justify-between">
+                <span><i class="fas fa-shield-halved mr-1.5"></i> Tab Permissions</span>
+                <i class="fas fa-chevron-right text-[10px]"></i>
+            </a>
+            {% if tab_perms.devops %}
+            <a href="{% url 'project_devops' project.pk %}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-between">
+                <span><i class="fas fa-terminal mr-1.5"></i> DevOps Runbook</span>
+                <i class="fas fa-chevron-right text-[10px]"></i>
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% elif active_tab == 'tasks' %}
+<div class="ui-card overflow-hidden">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+        <h2 class="text-base font-extrabold text-slate-900">Project Tasks ({{ total_tasks }})</h2>
+        <button type="button" onclick="openModal('{% url 'task_create' %}?project={{ project.pk }}')"
+                class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+            <i class="fas fa-plus mr-1"></i> Add Task
+        </button>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] font-bold border-b border-slate-200">
+                <tr>
+                    <th class="py-3 px-4">Title</th>
+                    <th class="py-3 px-3">Milestone</th>
+                    <th class="py-3 px-3">Assigned To</th>
+                    <th class="py-3 px-3">Est. Hours</th>
+                    <th class="py-3 px-3">Due Date</th>
+                    <th class="py-3 px-3">Status</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for t in tasks %}
+                <tr class="hover:bg-slate-50/70">
+                    <td class="py-3 px-4 font-bold text-slate-900">
+                        <a href="{% url 'task_detail' t.pk %}" class="hover:text-blue-600">{{ t.title }}</a>
+                    </td>
+                    <td class="py-3 px-3 text-slate-500">{{ t.milestone.name|default:"—" }}</td>
+                    <td class="py-3 px-3 text-slate-600">{% if t.assigned_to %}{{ t.assigned_to.user.get_full_name|default:t.assigned_to.user.username }}{% else %}Unassigned{% endif %}</td>
+                    <td class="py-3 px-3 font-semibold">{{ t.estimated_hours }} hrs</td>
+                    <td class="py-3 px-3 {% if t.due_date and t.due_date < today and t.status != 'COMPLETED' %}text-rose-600 font-bold{% else %}text-slate-500{% endif %}">
+                        {{ t.due_date|date:"d M Y"|default:"—" }}
+                        {% if t.due_date and t.due_date < today and t.status != 'COMPLETED' %}
+                        <span class="ml-1 px-1.5 py-0.5 text-[9px] font-black uppercase bg-rose-50 text-rose-700 border border-rose-200 rounded">Overdue</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 px-3">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold {% if t.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border border-emerald-200{% elif t.status == 'IN_PROGRESS' %}bg-blue-50 text-blue-700 border border-blue-200{% else %}bg-amber-50 text-amber-700 border border-amber-200{% endif %}">
+                            {{ t.get_status_display }}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <a href="{% url 'task_detail' t.pk %}" class="text-blue-600 hover:underline font-bold mr-2">View</a>
+                        <button type="button" onclick="openModal('{% url 'task_update' t.pk %}')" class="text-amber-600 hover:underline font-bold cursor-pointer">Edit</button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="py-10 text-center text-slate-400 italic">No tasks created for this project yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% elif active_tab == 'milestones' %}
+<div class="ui-card">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+        <h2 class="text-base font-extrabold text-slate-900">Project Milestones ({{ milestones.count }})</h2>
+        {% if is_admin %}
+        <button type="button" onclick="openModal('{% url 'milestone_create' %}?project={{ project.pk }}')"
+                class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+            <i class="fas fa-plus mr-1"></i> Add Milestone
+        </button>
+        {% endif %}
+    </div>
+    <div class="space-y-3">
+        {% for m in milestones %}
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+            <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
+                <h3 class="font-bold text-slate-900 text-sm">{{ m.name }}</h3>
+                <div class="flex items-center gap-2">
+                    {% if m.due_date < today and m.status != 'COMPLETED' %}
+                    <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-rose-50 text-rose-700 border border-rose-200">Overdue</span>
+                    {% endif %}
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold {% if m.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border border-emerald-200{% elif m.status == 'IN_PROGRESS' %}bg-blue-50 text-blue-700 border border-blue-200{% else %}bg-slate-100 text-slate-600 border border-slate-200{% endif %}">
+                        {{ m.get_status_display }}
+                    </span>
+                </div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-500">
+                <span>Start: {{ m.start_date|date:"d M Y" }} • Due: <strong class="text-slate-800">{{ m.due_date|date:"d M Y" }}</strong></span>
+                <span>{{ m.tasks.count }} tasks • {{ m.progress }}% done</span>
+            </div>
+        </div>
+        {% empty %}
+        <p class="py-10 text-center text-slate-400 italic text-xs">No milestones defined yet.</p>
+        {% endfor %}
+    </div>
+</div>
+
+{% elif active_tab == 'team' %}
+<div class="ui-card overflow-hidden">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+        <h2 class="text-base font-extrabold text-slate-900">Project Team ({{ allocations.count }})</h2>
+        {% if is_admin %}
+        <div class="flex items-center gap-2 flex-wrap">
+            <a href="{% url 'project_tab_permissions' project.pk %}" class="bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold px-3.5 py-2 rounded-xl text-xs">
+                <i class="fas fa-shield-halved mr-1"></i> Tab Permissions
+            </a>
+            <button type="button" onclick="openModal('{% url 'allocate_employee' project.pk %}')"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+                <i class="fas fa-user-plus mr-1"></i> Allocate Member
+            </button>
+        </div>
+        {% endif %}
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] font-bold border-b border-slate-200">
+                <tr>
+                    <th class="py-3 px-4">Employee</th>
+                    <th class="py-3 px-3">Role in Project</th>
+                    <th class="py-3 px-3 text-center">Allocation</th>
+                    <th class="py-3 px-3">Period</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for alloc in allocations %}
+                <tr class="hover:bg-slate-50/70">
+                    <td class="py-3 px-4 font-bold text-slate-900">
+                        {{ alloc.employee.user.get_full_name|default:alloc.employee.user.username }}
+                        <span class="block text-[10px] font-mono text-slate-400">{{ alloc.employee.employee_code }}</span>
+                    </td>
+                    <td class="py-3 px-3 text-slate-700">{{ alloc.role_in_project|default:alloc.employee.get_role_display }}</td>
+                    <td class="py-3 px-3 text-center font-bold">{% if alloc.allocation_percentage is not None %}{{ alloc.allocation_percentage|floatformat:0 }}%{% else %}—{% endif %}</td>
+                    <td class="py-3 px-3 text-slate-500">{{ alloc.start_date|date:"d M Y" }} → {{ alloc.end_date|date:"d M Y" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="py-10 text-center text-slate-400 italic">No team members allocated yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% elif active_tab == 'documents' %}
+<div class="ui-card overflow-hidden">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+        <h2 class="text-base font-extrabold text-slate-900">Project Documents ({{ documents.count }})</h2>
+        {% if is_admin %}
+        <button type="button" onclick="openModal('{% url 'document_create' project.pk %}')"
+                class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+            <i class="fas fa-upload mr-1"></i> Upload Document
+        </button>
+        {% endif %}
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] font-bold border-b border-slate-200">
+                <tr>
+                    <th class="py-3 px-4">Document Name</th>
+                    <th class="py-3 px-3">Uploaded</th>
+                    <th class="py-3 px-4 text-right">Action</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for doc in documents %}
+                <tr class="hover:bg-slate-50/70">
+                    <td class="py-3 px-4 font-bold text-slate-900"><i class="fas fa-file-alt text-slate-400 mr-1.5"></i> {{ doc.name }}</td>
+                    <td class="py-3 px-3 text-slate-500">{{ doc.uploaded_at|date:"d M Y, h:i A" }}</td>
+                    <td class="py-3 px-4 text-right">
+                        <a href="{{ doc.file.url }}" target="_blank" class="text-blue-600 hover:underline font-bold">View File</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" class="py-10 text-center text-slate-400 italic">No documents uploaded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% elif active_tab == 'credentials' %}
+<div class="ui-card">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+        <div>
+            <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <i class="fas fa-lock text-amber-600"></i> Server Credentials & Access
+            </h2>
+            <p class="text-xs text-slate-500">Visible only to authorized users</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            {% if tab_perms.devops %}
+            <a href="{% url 'project_devops' project.pk %}" class="bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold px-3.5 py-2 rounded-xl text-xs">
+                <i class="fas fa-terminal mr-1"></i> DevOps Runbook
+            </a>
+            {% endif %}
+            {% if is_admin %}
+            <button type="button" onclick="openModal('{% url 'project_server_create' project.pk %}')"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+                <i class="fas fa-plus mr-1"></i> Add Credential
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for cred in credentials %}
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-slate-900">{{ cred.name }}</h3>
+                <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold uppercase">{{ cred.get_environment_display }}</span>
+            </div>
+            <div class="font-mono text-slate-700">Host: {{ cred.host_or_ip }}{% if cred.port %}:{{ cred.port }}{% endif %}</div>
+            {% if cred.username %}<div class="text-slate-600">User: <span class="font-mono font-semibold">{{ cred.username }}</span></div>{% endif %}
+            {% if cred.url %}<a href="{{ cred.url }}" target="_blank" class="text-blue-600 hover:underline font-bold inline-block">Open Login URL →</a>{% endif %}
+        </div>
+        {% empty %}
+        <div class="col-span-2 py-10 text-center text-slate-400 italic text-xs">No server credentials saved for this project yet.</div>
+        {% endfor %}
+    </div>
+</div>
+
+{% elif active_tab == 'bugs' %}
+<div class="ui-card overflow-hidden">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+        <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <i class="fas fa-bug text-rose-600"></i> Project Bugs ({{ open_bugs_count }} Open)
+        </h2>
+        <div class="flex items-center gap-2 flex-wrap">
+            <a href="{% url 'project_bugs' project.pk %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs">
+                Full Bug Tracker →
+            </a>
+            <button type="button" onclick="openModal('{% url 'project_bug_create' project.pk %}')"
+                    class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+                <i class="fas fa-plus mr-1"></i> Report Bug
+            </button>
+        </div>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] font-bold border-b border-slate-200">
+                <tr>
+                    <th class="py-3 px-4">Key</th>
+                    <th class="py-3 px-3">Title</th>
+                    <th class="py-3 px-3">Severity</th>
+                    <th class="py-3 px-3">Status</th>
+                    <th class="py-3 px-3">Assigned To</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for bug in bugs %}
+                <tr class="hover:bg-slate-50/70">
+                    <td class="py-3 px-4 font-mono font-bold text-rose-700"><a href="{% url 'bug_detail' bug.pk %}">{{ bug.bug_key }}</a></td>
+                    <td class="py-3 px-3 font-bold text-slate-900"><a href="{% url 'bug_detail' bug.pk %}" class="hover:text-rose-600">{{ bug.title }}</a></td>
+                    <td class="py-3 px-3">{{ bug.get_severity_display }}</td>
+                    <td class="py-3 px-3">{{ bug.get_status_display }}</td>
+                    <td class="py-3 px-3 text-slate-600">{% if bug.assigned_to %}{{ bug.assigned_to.user.get_full_name|default:bug.assigned_to.user.username }}{% else %}Unassigned{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="py-10 text-center text-slate-400 italic">No bugs reported for this project yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
