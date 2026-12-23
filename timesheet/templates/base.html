@@ -881,7 +881,6 @@ if (modalForm && modalForm.action.includes("task")) {
     return cookieValue;
 }
     function deleteTaskImage(id){
-alert("bvhgvhg");
     fetch(`/delete-task-image/${id}/`, {
         method: "POST",
         headers: {
@@ -1069,11 +1068,28 @@ input[type="checkbox"] {
 /* Select dropdown arrow fix */
 select {
     appearance: none;
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%4064748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
     background-size: 1rem;
     padding-right: 2.5rem !important;
+}
+
+/* Date picker calendar icon visibility (light theme) */
+input[type="date"], input[type="time"], input[type="datetime-local"] {
+    color-scheme: light;
+    min-width: 0;
+}
+
+/* Ensure modals never overflow viewport on small screens */
+.modal-dialog-box {
+    max-height: calc(100vh - 2rem) !important;
+}
+#modal-content, #modal-content-2 {
+    max-height: calc(100vh - 3rem) !important;
+    overflow-y: auto !important;
 }
 
 /* Crispy wrapper spacing */
@@ -1081,5 +1097,21 @@ select {
     margin-bottom: 12px;
 }
 </style>
+<script>
+document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+        const modal2 = document.getElementById("modal-container-2");
+        const modal1 = document.getElementById("modal-container");
+        const archiveModal = document.getElementById("archiveModal");
+        if (modal2 && !modal2.classList.contains("hidden") && typeof closeModal2 === "function") {
+            closeModal2();
+        } else if (modal1 && !modal1.classList.contains("hidden") && typeof closeModal === "function") {
+            closeModal();
+        } else if (archiveModal && !archiveModal.classList.contains("hidden") && typeof closeArchiveModal === "function") {
+            closeArchiveModal();
+        }
+    }
+});
+</script>
 </body>
 </html>

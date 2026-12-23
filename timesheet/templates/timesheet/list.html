@@ -286,7 +286,10 @@ function loadSummary() {
     const date = document.getElementById("summaryDate").value;
 
     if (!date) {
-        alert("Select date");
+        const body = document.getElementById("summaryBody");
+        if (body) {
+            body.innerHTML = `<tr><td colspan="2" class="text-center text-rose-600 font-semibold py-4">Please select a date first.</td></tr>`;
+        }
         return;
     }
 

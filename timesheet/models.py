@@ -79,7 +79,8 @@ class Employee(models.Model):
         super().save(*args, **kwargs)
     
     def __str__(self):
-        return f"{self.user.get_full_name()} ({self.employee_code})"
+        name = self.user.get_full_name() or self.user.username
+        return f"{name} ({self.employee_code})"
     # def save(self, *args, **kwargs):
     #     if not self.employee_code:
     #         with transaction.atomic():
@@ -328,6 +329,10 @@ class ProjectAllocation(models.Model):
         #     raise ValidationError(
         #         f"Total allocation exceeds 1000% (currently {total_allocation}%)."
         #     )
+        if self.start_date and self.start_date.year < 2000:
+            raise ValidationError("Start date must use a valid 4-digit year (2000 or later).")
+        if self.end_date and self.end_date.year < 2000:
+            raise ValidationError("End date must use a valid 4-digit year (2000 or later).")
         if self.end_date < self.start_date:
             raise ValidationError("End date cannot be before start date.")
     
@@ -617,6 +622,13 @@ class TimesheetEntry(models.Model):
         # Check task belongs to project
         if tsk and proj and tsk.project_id != proj.id:
             raise ValidationError("Selected task does not belong to this project.")
+
+        # Check hours bounds
+        if self.hours is not None:
+            if self.hours <= 0:
+                raise ValidationError("Hours must be greater than 0.")
+            if self.hours > 12:
+                raise ValidationError("Hours for a single entry cannot exceed 12.")
 
         # Check daily hours limit
         if emp and self.date:

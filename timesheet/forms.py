@@ -37,13 +37,26 @@ class ProjectForm(forms.ModelForm):
 class AllocationForm(forms.ModelForm):
     class Meta:
         model = ProjectAllocation
-        fields = ['employee', 'project', 'role_in_project', 'start_date', 'end_date']
+        fields = ['employee', 'project', 'allocation_percentage', 'role_in_project', 'start_date', 'end_date']
         widgets = {
-            'start_date': forms.DateInput(attrs={'type': 'date'}),
-            'end_date': forms.DateInput(attrs={'type': 'date'}),}
+            'allocation_percentage': forms.NumberInput(attrs={'min': 1, 'max': 100, 'step': '0.01', 'placeholder': 'e.g. 50 or 100'}),
+            'start_date': forms.DateInput(attrs={'type': 'date', 'min': '2000-01-01', 'max': '2099-12-31'}),
+            'end_date': forms.DateInput(attrs={'type': 'date', 'min': '2000-01-01', 'max': '2099-12-31'}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Only allow approved, active employees (include current instance employee when editing)
+        emp_qs = Employee.objects.filter(status='APPROVED', is_active=True).select_related('user').order_by('user__first_name', 'user__username')
+        if self.instance.pk and self.instance.employee_id:
+            emp_qs = Employee.objects.filter(
+                models.Q(status='APPROVED', is_active=True) | models.Q(pk=self.instance.employee_id)
+            ).select_related('user').order_by('user__first_name', 'user__username')
+        self.fields['employee'].queryset = emp_qs
+        self.fields['allocation_percentage'].required = True
+        if not self.instance.pk and not self.initial.get('allocation_percentage'):
+            self.fields['allocation_percentage'].initial = 100
+
         # Only allow allocating to non-archived projects
         self.fields['project'].queryset = Project.objects.filter(is_archived=False)
         if self.instance.pk and self.instance.project.is_archived:
@@ -275,7 +288,12 @@ class TimesheetEntryForm(forms.ModelForm):
             self.fields['project'].queryset = (
                 self.fields['project'].queryset | Project.objects.filter(id=project_id)
             ).distinct()
-            self.fields['task'].queryset = Task.objects.filter(project_id=project_id)
+            task_qs = Task.objects.filter(project_id=project_id).exclude(status='COMPLETED')
+            if self.instance.pk and self.instance.task_id:
+                task_qs = Task.objects.filter(
+                    models.Q(project_id=project_id) & (~models.Q(status='COMPLETED') | models.Q(pk=self.instance.task_id))
+                )
+            self.fields['task'].queryset = task_qs
             self.initial['project'] = project_id
 
         if task_id:

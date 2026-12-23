@@ -12,7 +12,7 @@
             </span>
         </div>
         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Projects</h2>
-        <div class="mt-2.5 flex space-x-2 bg-slate-100 p-1 rounded-xl w-fit border border-slate-200">
+        <div class="mt-2.5 flex flex-wrap gap-2 bg-slate-100 p-1 rounded-xl w-fit border border-slate-200">
             {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
             <a href="{% url 'project_list' %}" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all {% if not show_archived %}bg-white text-blue-600 shadow-2xs{% else %}text-slate-600 hover:text-slate-900{% endif %}">
                 Active Projects
@@ -31,7 +31,7 @@
         </div>
     </div>
     {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2 flex-wrap">
         {% if pending_allocation_requests_count > 0 %}
         <a href="{% url 'allocation_requests_list' %}" class="bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 px-3.5 py-2.5 rounded-xl font-bold transition-colors flex items-center text-xs gap-2">
             <i class="fas fa-bell text-rose-500 animate-bounce"></i>
@@ -54,7 +54,7 @@
     <div class="server-card group flex flex-col justify-between hover:border-blue-300 hover:shadow-md transition-all">
         <div>
             <!-- Top Bar: Status Badge + Project Code & Admin Actions -->
-            <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg border
                     {% if project.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border-emerald-200
                     {% elif project.status == 'DEPLOYMENT' %}bg-purple-50 text-purple-700 border-purple-200
@@ -180,7 +180,7 @@
         <!-- Clean Card Action Button (Single Primary Target) -->
         <div class="pt-3 border-t border-slate-100 mt-1">
             {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' or project.id in user_allocated_project_ids %}
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
                 <a href="{% url 'project_tracker' project.pk %}"
                    class="flex-1 inline-flex items-center justify-center gap-2 py-2 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs hover:shadow-sm transition-all group-hover:bg-blue-700">
                     <span>Open Project</span>

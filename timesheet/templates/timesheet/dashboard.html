@@ -380,7 +380,7 @@
                         {% endif %}
                     </div>
                     <span class="px-2.5 py-0.5 text-[10px] font-bold uppercase bg-emerald-50 text-emerald-700 rounded-md border border-emerald-100 shrink-0">
-                        {{ allocation.allocation_percentage }}%
+                        {% if allocation.allocation_percentage is not None %}{{ allocation.allocation_percentage|floatformat:0 }}%{% else %}—{% endif %}
                     </span>
                 </div>
             {% empty %}

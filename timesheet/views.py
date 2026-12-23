@@ -118,8 +118,10 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
             context['total_active_projects_count'] = ProjectAllocation.objects.filter(
                 employee=employee,
-                end_date__gte=today
-            ).count()
+                start_date__lte=today,
+                end_date__gte=today,
+                project__is_archived=False
+            ).values('project_id').distinct().count()
 
             context['recent_entries'] = TimesheetEntry.objects.filter(
                 employee=employee
@@ -127,7 +129,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
             context['allocations'] = ProjectAllocation.objects.filter(
                 employee=employee,
-                end_date__gte=today
+                start_date__lte=today,
+                end_date__gte=today,
+                project__is_archived=False
             ).select_related('project')
 
         # ---------------------------------------------
@@ -142,7 +146,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             context['admin_today_entries'] = all_today_entries
 
             context['total_employees_allocated'] = Employee.objects.filter(
-                allocations__end_date__gte=today
+                allocations__start_date__lte=today,
+                allocations__end_date__gte=today,
+                allocations__project__is_archived=False
             ).distinct().count()
 
             context['total_hours_month'] = TimesheetEntry.objects.filter(
@@ -158,7 +164,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             ).order_by('-date', '-id')[:6]
 
             context['allocations'] = ProjectAllocation.objects.filter(
-                end_date__gte=today
+                start_date__lte=today,
+                end_date__gte=today,
+                project__is_archived=False
             ).select_related('employee__user', 'project')
 
         # ---------------------------------------------
@@ -879,15 +887,31 @@ class SummaryReportView(ManagerRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        start_date = self.request.GET.get('start_date')
-        end_date = self.request.GET.get('end_date')
+        default_start = (timezone.now() - timedelta(days=30)).date()
+        default_end = timezone.now().date()
+        raw_start = self.request.GET.get('start_date', '').strip()
+        raw_end = self.request.GET.get('end_date', '').strip()
 
-        if not start_date:
-            start_date = (timezone.now() - timedelta(days=30)).strftime('%Y-%m-%d')
-        if not end_date:
-            end_date = timezone.now().strftime('%Y-%m-%d')
+        try:
+            start_dt = datetime.strptime(raw_start, '%Y-%m-%d').date() if raw_start else default_start
+        except ValueError:
+            messages.warning(self.request, "Invalid start date format. Showing the last 30 days instead.")
+            start_dt = default_start
 
-        entries = TimesheetEntry.objects.filter(date__range=[start_date, end_date])
+        try:
+            end_dt = datetime.strptime(raw_end, '%Y-%m-%d').date() if raw_end else default_end
+        except ValueError:
+            messages.warning(self.request, "Invalid end date format. Showing up to today instead.")
+            end_dt = default_end
+
+        if end_dt < start_dt:
+            messages.warning(self.request, "End date cannot be before start date. Dates have been adjusted.")
+            start_dt, end_dt = end_dt, start_dt
+
+        start_date = start_dt.strftime('%Y-%m-%d')
+        end_date = end_dt.strftime('%Y-%m-%d')
+
+        entries = TimesheetEntry.objects.filter(date__range=[start_dt, end_dt]).select_related('employee__user', 'project')
 
         context['project_summary'] = entries.values('project__name', 'project__project_code').annotate(
             total_hours=Sum('hours'),
@@ -895,7 +919,7 @@ class SummaryReportView(ManagerRequiredMixin, TemplateView):
             non_billable_hours=Sum('hours', filter=models.Q(billable=False))
         )
 
-        context['employee_summary'] = entries.values(
+        context['employee_summary'] = entries.exclude(employee__isnull=True).values(
             'employee__user__username',
             'employee__user__first_name',
             'employee__user__last_name'
@@ -1443,7 +1467,7 @@ class TimesheetCreateView(LoginRequiredMixin, CreateView):
 #     return JsonResponse(data)
 def tasks_by_project(request, project_id):
     try:
-        tasks = Task.objects.filter(project_id=project_id).values('id', 'title')
+        tasks = Task.objects.filter(project_id=project_id).exclude(status='COMPLETED').values('id', 'title')
         return JsonResponse({'tasks': list(tasks)})
     except Task.DoesNotExist:
         return JsonResponse({'tasks': []})
@@ -1452,8 +1476,13 @@ def tasks_by_project(request, project_id):
 
 
 def milestone_list(request):
-    milestones = Milestone.objects.select_related("project")
-    return render(request, "milestones/milestone_list.html", {"milestones": milestones})
+    milestones = Milestone.objects.select_related("project").order_by("due_date")
+    projects = Project.objects.filter(milestones__isnull=False).distinct().order_by("name")
+    return render(request, "milestones/milestone_list.html", {
+        "milestones": milestones,
+        "projects": projects,
+        "today": timezone.now().date(),
+    })
 
 
 def milestone_create(request):

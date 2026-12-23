@@ -29,9 +29,9 @@
     <select id="projectFilter"
         class="bg-white border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
         <option value="">All Projects</option>
-        {% for milestone in milestones %}
-            <option value="{{ milestone.project.name }}">
-                {{ milestone.project.name }}
+        {% for project in projects %}
+            <option value="{{ project.name }}">
+                {{ project.name }}
             </option>
         {% endfor %}
     </select>
@@ -92,11 +92,16 @@
                     </td>
 
                     <td class="px-6 py-4 whitespace-nowrap text-slate-600">
-                        {{ milestone.start_date }}
+                        {{ milestone.start_date|date:"d M Y" }}
                     </td>
 
-                    <td class="px-6 py-4 whitespace-nowrap text-slate-600">
-                        {{ milestone.due_date }}
+                    <td class="px-6 py-4 whitespace-nowrap {% if milestone.due_date < today and milestone.status != 'COMPLETED' %}text-rose-600 font-bold{% else %}text-slate-600{% endif %}">
+                        {{ milestone.due_date|date:"d M Y" }}
+                        {% if milestone.due_date < today and milestone.status != 'COMPLETED' %}
+                        <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-rose-50 text-rose-700 border border-rose-200">
+                            Overdue
+                        </span>
+                        {% endif %}
                     </td>
 
                     <td class="px-6 py-4 whitespace-nowrap">
