@@ -10,6 +10,7 @@ urlpatterns = [
 
     # Projects
     path('projects/', views.ProjectListView.as_view(), name='project_list'),
+    path('projects/<int:pk>/', views.project_detail, name='project_detail'),
     path('projects/create/', views.ProjectCreateView.as_view(), name='project_create'),
     path('projects/<int:pk>/edit/', views.ProjectUpdateView.as_view(), name='project_edit'),
     path('projects/<int:pk>/archive/', views.ProjectArchiveView.as_view(), name='project_archive'),

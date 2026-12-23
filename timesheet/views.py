@@ -2845,6 +2845,96 @@ def server_delete(request, pk):
 
 
 # ----------------------------------------------------
+# Unified Project Detail Page with Named Tabs (SG-01)
+# ----------------------------------------------------
+@login_required
+def project_detail(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+    today = timezone.now().date()
+
+    tab_perms = project.get_user_tab_permissions(user)
+    is_allocated = bool(emp and project.allocations.filter(employee=emp).exists())
+    can_access = is_admin or is_allocated or any(tab_perms.values())
+    if not can_access:
+        messages.error(request, "You do not have access to this project yet. Please request access.")
+        return redirect('project_list')
+
+    active_tab = request.GET.get('tab', 'overview').strip().lower()
+    valid_tabs = ['overview', 'tasks', 'milestones', 'team', 'documents', 'credentials', 'bugs']
+    if active_tab not in valid_tabs:
+        active_tab = 'overview'
+
+    # Enforce tab-level permissions
+    if active_tab == 'credentials' and not tab_perms.get('servers'):
+        messages.warning(request, "You do not have permission to view credentials for this project.")
+        active_tab = 'overview'
+    elif active_tab == 'bugs' and not tab_perms.get('bugs'):
+        active_tab = 'overview'
+
+    tasks = project.tasks.select_related('assigned_to__user', 'milestone').order_by('-id')
+    total_tasks = tasks.count()
+    completed_tasks = tasks.filter(status='COMPLETED').count()
+    tasks_done_pct = int((completed_tasks / total_tasks) * 100) if total_tasks > 0 else 0
+    overdue_tasks_qs = tasks.filter(due_date__lt=today).exclude(status='COMPLETED')
+    overdue_tasks_count = overdue_tasks_qs.count()
+
+    total_est = float(project.total_estimated_hours or 0)
+    total_logged = float(project.total_logged_hours or 0)
+    hours_used_pct = min(100, int((total_logged / total_est) * 100)) if total_est > 0 else 0
+
+    milestones = project.milestones.prefetch_related('tasks').order_by('due_date')
+    allocations = project.allocations.select_related('employee__user').order_by('-end_date', 'employee__user__first_name')
+    documents = project.documents.order_by('-uploaded_at')
+    credentials = project.server_credentials.order_by('-environment', 'name') if tab_perms.get('servers') else []
+    bugs = project.bugs.select_related('assigned_to__user', 'reported_by').order_by('-created_at') if tab_perms.get('bugs') else []
+    open_bugs_count = project.bugs.exclude(status__in=['CLOSED', 'WONT_FIX']).count() if tab_perms.get('bugs') else 0
+
+    STAGES = [
+        {'id': 'REQUIREMENT_ANALYSIS', 'step': 1, 'label': 'Requirement Analysis', 'icon': 'fa-clipboard-list'},
+        {'id': 'DEVELOPMENT', 'step': 2, 'label': 'Development', 'icon': 'fa-code'},
+        {'id': 'TESTING', 'step': 3, 'label': 'Testing & QA', 'icon': 'fa-flask'},
+        {'id': 'DEPLOYMENT', 'step': 4, 'label': 'Deployment', 'icon': 'fa-rocket'},
+        {'id': 'COMPLETED', 'step': 5, 'label': 'Completed', 'icon': 'fa-circle-check'},
+    ]
+    current_step = project.stage_step
+    stages_data = []
+    for s in STAGES:
+        sc = dict(s)
+        sc['state'] = 'completed' if s['step'] < current_step else ('current' if s['step'] == current_step else 'upcoming')
+        stages_data.append(sc)
+
+    context = {
+        'project': project,
+        'active_tab': active_tab,
+        'tab_perms': tab_perms,
+        'is_admin': is_admin,
+        'today': today,
+        'stages': stages_data,
+        'current_step': current_step,
+        'tasks': tasks,
+        'recent_tasks': tasks[:6],
+        'total_tasks': total_tasks,
+        'completed_tasks': completed_tasks,
+        'tasks_done_pct': tasks_done_pct,
+        'overdue_tasks_count': overdue_tasks_count,
+        'total_est': total_est,
+        'total_logged': total_logged,
+        'hours_used_pct': hours_used_pct,
+        'milestones': milestones,
+        'allocations': allocations,
+        'documents': documents,
+        'credentials': credentials,
+        'bugs': bugs,
+        'open_bugs_count': open_bugs_count,
+        'active_servers_count': project.active_servers_count,
+    }
+    return render(request, 'timesheet/project_detail.html', context)
+
+
+# ----------------------------------------------------
 # Project Software Lifecycle Visual Progress Tracker
 # ----------------------------------------------------
 @login_required
