@@ -392,4 +392,65 @@
     </div>
 
 </div>
+
+{% if is_manager_or_admin and employee_progress_cards %}
+<!-- SG-03: Employee Progress Cards (Admin/Manager) -->
+<div class="mt-6 ui-card">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+        <div>
+            <div class="flex items-center gap-2">
+                <i class="fas fa-users-viewfinder text-blue-600 text-sm"></i>
+                <h4 class="text-sm font-extrabold text-slate-900 uppercase tracking-wider">Team Progress</h4>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Week of {{ week_start|date:"d M" }} – {{ week_end|date:"d M Y" }} • Click a card to view tasks & timesheets</p>
+        </div>
+        <a href="{% url 'employee_list' %}" class="text-xs font-bold text-blue-600 hover:text-blue-800">All Employees →</a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for card in employee_progress_cards %}
+        <a href="{% url 'employee_overview' card.employee.pk %}"
+           class="block p-4 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-blue-300 hover:shadow-md transition-all group">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold flex items-center justify-center text-xs shadow-xs shrink-0">
+                    {{ card.employee.user.first_name|default:card.employee.user.username|slice:":2"|upper }}
+                </div>
+                <div class="min-w-0">
+                    <p class="font-extrabold text-slate-900 text-sm truncate group-hover:text-blue-600 transition-colors">
+                        {{ card.employee.user.get_full_name|default:card.employee.user.username }}
+                    </p>
+                    <p class="text-[11px] text-slate-400 truncate">
+                        {{ card.employee.get_role_display }} • {{ card.employee.employee_code }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-white border border-slate-200/80 rounded-xl px-3 py-2">
+                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Tasks Done</span>
+                    <span class="text-base font-black text-slate-900">{{ card.tasks_done }}</span>
+                </div>
+                <div class="bg-white border border-slate-200/80 rounded-xl px-3 py-2">
+                    <span class="text-[10px] font-bold uppercase text-emerald-600 block">On Time</span>
+                    <span class="text-base font-black text-emerald-600">{{ card.done_on_time }}</span>
+                </div>
+                <div class="bg-white border border-slate-200/80 rounded-xl px-3 py-2">
+                    <span class="text-[10px] font-bold uppercase {% if card.overdue > 0 %}text-rose-600{% else %}text-slate-400{% endif %} block">Overdue</span>
+                    <span class="text-base font-black {% if card.overdue > 0 %}text-rose-600{% else %}text-slate-900{% endif %}">{{ card.overdue }}</span>
+                </div>
+                <div class="bg-white border border-slate-200/80 rounded-xl px-3 py-2">
+                    <span class="text-[10px] font-bold uppercase text-blue-600 block">Hours (Wk)</span>
+                    <span class="text-base font-black text-blue-600">{{ card.hours_week|floatformat:1 }}h</span>
+                </div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center justify-between text-[11px] font-bold text-blue-600">
+                <span>View Tasks & Timesheets</span>
+                <i class="fas fa-arrow-right transition-transform group-hover:translate-x-0.5"></i>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
 {% endblock %}

@@ -492,6 +492,7 @@ class Task(models.Model):
         related_name="created_tasks_user"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
     def clean(self):
         if self.milestone and self.milestone.project != self.project:
             raise ValidationError(
@@ -504,6 +505,10 @@ class Task(models.Model):
                     "Task due date cannot be later than milestone due date."
                 )
     def save(self, *args, **kwargs):
+        if self.status == "COMPLETED" and not self.completed_at:
+            self.completed_at = timezone.now()
+        elif self.status != "COMPLETED" and self.completed_at:
+            self.completed_at = None
         self.full_clean()
         super().save(*args, **kwargs)
 

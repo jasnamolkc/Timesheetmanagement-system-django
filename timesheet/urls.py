@@ -66,6 +66,7 @@ urlpatterns = [
 
     #Employee
     path("employees/", views.EmployeeListView.as_view(), name="employee_list"),
+    path("employees/<int:pk>/overview/", views.employee_overview, name="employee_overview"),
     path("employees/<int:pk>/approve/", views.approve_employee, name="approve_employee"),
     path("employees/<int:pk>/password/", views.update_employee_password, name="update_employee_password"),
     path("employees-by-project/<int:project_id>/",views.employees_by_project,name="employees_by_project"),

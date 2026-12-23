@@ -170,6 +170,42 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 project__is_archived=False
             ).select_related('employee__user', 'project')
 
+            # SG-03: Per-employee progress cards for Admin / Manager
+            week_start = today - timedelta(days=today.weekday())
+            week_end = week_start + timedelta(days=6)
+            approved_employees = Employee.objects.filter(
+                is_active=True, status='APPROVED'
+            ).select_related('user').order_by('user__first_name', 'user__username')
+            employee_progress_cards = []
+            for emp_obj in approved_employees:
+                emp_tasks = Task.objects.filter(assigned_to=emp_obj)
+                completed_qs = emp_tasks.filter(status='COMPLETED')
+                tasks_done = completed_qs.count()
+                done_on_time = 0
+                for t in completed_qs.only('due_date', 'completed_at'):
+                    if not t.due_date:
+                        done_on_time += 1
+                    elif t.completed_at and t.completed_at.date() <= t.due_date:
+                        done_on_time += 1
+                overdue_count = emp_tasks.filter(
+                    due_date__lt=today
+                ).exclude(status='COMPLETED').count()
+                hours_week = TimesheetEntry.objects.filter(
+                    employee=emp_obj,
+                    date__gte=week_start,
+                    date__lte=week_end
+                ).aggregate(total=Sum('hours'))['total'] or 0
+                employee_progress_cards.append({
+                    'employee': emp_obj,
+                    'tasks_done': tasks_done,
+                    'done_on_time': done_on_time,
+                    'overdue': overdue_count,
+                    'hours_week': hours_week,
+                })
+            context['employee_progress_cards'] = employee_progress_cards
+            context['week_start'] = week_start
+            context['week_end'] = week_end
+
         # ---------------------------------------------
         # Active Projects Overview (Remaining time & Lifecycle pipeline)
         # ---------------------------------------------
@@ -997,6 +1033,50 @@ def approve_employee(request, pk):
     emp.save()
     messages.success(request, f"Approved {emp.user.get_full_name() or emp.user.username}.")
     return redirect("employee_list")
+
+
+@login_required
+def employee_overview(request, pk):
+    user = request.user
+    emp_user = getattr(user, 'employee', None)
+    if not (user.is_superuser or (emp_user and emp_user.role in ['ADMIN', 'MANAGER'])):
+        return HttpResponseForbidden("Only Admins and Managers can view employee overviews.")
+
+    target_emp = get_object_or_404(Employee.objects.select_related('user'), pk=pk)
+    today = timezone.now().date()
+    week_start = today - timedelta(days=today.weekday())
+    week_end = week_start + timedelta(days=6)
+
+    tasks = Task.objects.filter(assigned_to=target_emp).select_related('project', 'milestone').order_by('-id')
+    completed_qs = tasks.filter(status='COMPLETED')
+    tasks_done = completed_qs.count()
+    done_on_time = 0
+    for t in completed_qs:
+        if not t.due_date or (t.completed_at and t.completed_at.date() <= t.due_date):
+            done_on_time += 1
+    overdue_count = tasks.filter(due_date__lt=today).exclude(status='COMPLETED').count()
+
+    timesheets = TimesheetEntry.objects.filter(
+        employee=target_emp
+    ).select_related('project', 'task').order_by('-date', '-id')[:50]
+    hours_week = TimesheetEntry.objects.filter(
+        employee=target_emp,
+        date__gte=week_start,
+        date__lte=week_end
+    ).aggregate(total=Sum('hours'))['total'] or 0
+
+    return render(request, 'employees/employee_overview.html', {
+        'target_emp': target_emp,
+        'tasks': tasks,
+        'timesheets': timesheets,
+        'tasks_done': tasks_done,
+        'done_on_time': done_on_time,
+        'overdue_count': overdue_count,
+        'hours_week': hours_week,
+        'today': today,
+        'week_start': week_start,
+        'week_end': week_end,
+    })
 
 
 @login_required
