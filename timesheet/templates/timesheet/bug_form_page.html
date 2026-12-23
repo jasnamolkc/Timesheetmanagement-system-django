@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Edit Bug {{ bug.bug_key }}{% else %}Report Bug{% endif %}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto ui-card">
+    {% include "timesheet/modal_bug_form.html" %}
+</div>
+{% endblock %}

@@ -3,145 +3,263 @@
 
 {% block content %}
 
-<div class="flex items-center justify-between mb-6">
-    <h2 class="text-3xl font-bold">Employees</h2>
+<!-- Header Banner -->
+<div class="ui-card mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+        <div class="flex items-center gap-2 mb-1.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/70">
+                <i class="fas fa-users text-blue-500"></i> Team & Directory
+            </span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Employees</h2>
+        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Directory of team members, roles, password management, and account approvals</p>
+    </div>
 </div>
 
 <!-- Search + Filter -->
-<div class="flex gap-3 mb-6">
+<div class="ui-card mb-6 flex flex-wrap gap-3 items-center">
+    <div class="relative flex-1 min-w-[220px]">
+        <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+        <input
+            type="text"
+            id="searchInput"
+            placeholder="Search employee name or code..."
+            class="bg-white border border-slate-300 pl-10 pr-4 py-2 rounded-xl text-sm w-full focus:ring-2 focus:ring-blue-500 text-slate-900"
+        />
+    </div>
 
-<input
-    type="text"
-    id="searchInput"
-    placeholder="Search employee..."
-    class="bg-slate-800 border border-slate-700 px-4 py-2 rounded-lg text-sm w-64"
-/>
+    <select
+        id="roleFilter"
+        class="bg-white border border-slate-300 px-3 py-2 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-500"
+    >
+        <option value="">All Roles</option>
+        <option value="ADMIN">Admin</option>
+        <option value="MANAGER">Manager</option>
+        <option value="EMPLOYEE">Employee</option>
+    </select>
+</div>
 
-<select
-    id="roleFilter"
-    class="bg-slate-800 border border-slate-700 px-4 py-2 rounded-lg text-sm"
->
-<option value="">All Roles</option>
-<option value="ADMIN">Admin</option>
-<option value="MANAGER">Manager</option>
-<option value="EMPLOYEE">Employee</option>
-</select>
-
+<!-- Toast Notification -->
+<div id="copyToast" class="fixed bottom-6 right-6 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+    <i class="fas fa-check text-emerald-400"></i>
+    <span id="copyToastMsg">Copied to clipboard!</span>
 </div>
 
 <!-- Employees Table -->
-<div class="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-bold border-b border-slate-200">
+                <tr>
+                    <th class="px-6 py-3.5">Name</th>
+                    <th class="px-6 py-3.5">Employee Code</th>
+                    <th class="px-6 py-3.5">Role</th>
+                    <th class="px-6 py-3.5">Password</th>
+                    <th class="px-6 py-3.5">Status</th>
+                    <th class="px-6 py-3.5 text-right">Action</th>
+                </tr>
+            </thead>
 
-<table class="w-full text-sm">
+            <tbody id="employeeTable" class="divide-y divide-slate-100 text-slate-700">
+                {% for emp in employees %}
+                <tr
+                    class="hover:bg-slate-50/70 transition-colors"
+                    data-name="{{ emp.user.get_full_name|default:emp.user.username|lower }}"
+                    data-code="{{ emp.employee_code|lower }}"
+                    data-role="{{ emp.role }}"
+                >
+                    <!-- Name -->
+                    <td class="px-6 py-4 font-semibold text-slate-900 whitespace-nowrap flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center font-bold text-xs">
+                            {{ emp.user.username|slice:":2"|upper }}
+                        </div>
+                        <div>
+                            <span class="block leading-tight">{{ emp.user.get_full_name|default:emp.user.username }}</span>
+                            <span class="text-[11px] text-slate-400 font-normal">@{{ emp.user.username }}</span>
+                        </div>
+                    </td>
 
-<thead class="bg-slate-700 text-slate-300">
-<tr>
-<th class="p-3 text-left">Name</th>
-<th class="p-3 text-left">Employee Code</th>
-<th class="p-3 text-left">Role</th>
-<th class="p-3 text-left">Status</th>
-<th class="p-3 text-left">Action</th>
-</tr>
-</thead>
+                    <!-- Code -->
+                    <td class="px-6 py-4 font-mono text-xs text-slate-500 whitespace-nowrap">
+                        <span class="bg-slate-100 px-2 py-1 rounded border border-slate-200">{{ emp.employee_code }}</span>
+                    </td>
 
-<tbody id="employeeTable">
+                    <!-- Role -->
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2.5 py-1 text-xs font-semibold rounded-lg border
+                            {% if emp.role == 'ADMIN' %}bg-purple-50 text-purple-700 border-purple-200
+                            {% elif emp.role == 'MANAGER' %}bg-blue-50 text-blue-700 border-blue-200
+                            {% else %}bg-slate-100 text-slate-700 border-slate-200{% endif %}">
+                            {{ emp.role }}
+                        </span>
+                    </td>
 
-{% for emp in employees %}
+                    <!-- Password (Encrypted by default + Eye Toggle to Decrypt + Edit Option in Row) -->
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center gap-1.5 font-mono">
+                            <!-- 1. Encrypted / Masked dots (visible by default) -->
+                            <span id="pwd-masked-{{ emp.id }}" class="text-slate-600 tracking-widest text-xs font-bold bg-slate-100 px-2 py-0.5 rounded border border-slate-200 select-none">••••••••</span>
+                            
+                            <!-- 2. Decrypted plain password (revealed on eye click) -->
+                            <span id="pwd-plain-{{ emp.id }}" class="hidden text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 select-all">{{ emp.get_raw_password|default:"••••••••" }}</span>
 
-<tr
-class="border-t border-slate-700"
-data-name="{{ emp.user.get_full_name|default:emp.user.username|lower }}"
-data-code="{{ emp.employee_code|lower }}"
-data-role="{{ emp.role }}"
->
+                            <!-- 3. Eye toggle button (decrypt / encrypt) -->
+                            <button type="button" onclick="toggleEmpPassword('{{ emp.id }}')"
+                                    title="Show/Hide Decrypted Password"
+                                    class="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer">
+                                <i id="pwd-icon-{{ emp.id }}" class="far fa-eye text-xs"></i>
+                            </button>
 
-<td class="p-3">
-{{ emp.user.get_full_name|default:emp.user.username }}
-</td>
+                            <!-- 4. Copy password button -->
+                            <button type="button" onclick="copyEmpPassword('{{ emp.id }}')"
+                                    title="Copy Password"
+                                    class="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer">
+                                <i class="far fa-copy text-xs"></i>
+                            </button>
 
-<td class="p-3">
-{{ emp.employee_code }}
-</td>
+                            <!-- 5. Edit password option right in row -->
+                            <button type="button" onclick="openEditPasswordModal('{{ emp.id }}', '{{ emp.user.username }}', '{{ emp.user.get_full_name|default:emp.user.username }}')"
+                                    title="Edit Password"
+                                    class="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer">
+                                <i class="fas fa-edit text-xs"></i>
+                            </button>
+                        </div>
+                    </td>
 
-<td class="p-3">
-{{ emp.role }}
-</td>
+                    <!-- Status -->
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        {% if emp.status == "APPROVED" %}
+                        <span class="px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200">
+                            Approved
+                        </span>
+                        {% else %}
+                        <span class="px-2.5 py-1 text-xs font-semibold bg-amber-50 text-amber-700 rounded-full border border-amber-200">
+                            Pending
+                        </span>
+                        {% endif %}
+                    </td>
 
-<td class="p-3">
+                    <!-- Action -->
+                    <td class="px-6 py-4 text-right whitespace-nowrap">
+                        <div class="flex items-center justify-end gap-2">
+                            {% if emp.status == "PENDING" %}
+                            <a href="{% url 'approve_employee' emp.id %}"
+                               class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs transition-colors shadow-xs">
+                                Approve
+                            </a>
+                            {% endif %}
+                            
+                            <button type="button" onclick="openEditPasswordModal('{{ emp.id }}', '{{ emp.user.username }}', '{{ emp.user.get_full_name|default:emp.user.username }}')"
+                                    class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2.5 py-1.5 rounded-lg text-xs transition-colors shadow-2xs flex items-center gap-1">
+                                <i class="fas fa-key text-[10px] text-amber-600"></i> Change Pwd
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr id="noDataRow">
+                    <td colspan="6" class="text-center text-slate-400 py-12">
+                        <i class="fas fa-users text-3xl text-slate-300 mb-2 block"></i>
+                        No employees found.
+                    </td>
+                </tr>
+                {% endfor %}
 
-{% if emp.status == "APPROVED" %}
-
-<span class="text-green-400 bg-green-400/10 px-2 py-1 rounded text-xs">
-Approved
-</span>
-
-{% else %}
-
-<span class="text-yellow-400 bg-yellow-400/10 px-2 py-1 rounded text-xs">
-Pending
-</span>
-
-{% endif %}
-
-</td>
-
-<td class="p-3">
-
-{% if emp.status == "PENDING" %}
-
-<a href="{% url 'approve_employee' emp.id %}"
-class="text-green-400 hover:text-green-300 text-sm">
-Approve
-</a>
-
-{% else %}
-
-<span class="text-slate-500 text-sm">—</span>
-
-{% endif %}
-
-</td>
-
-</tr>
-{% empty %}
-
-<tr id="noDataRow">
-<td colspan="5" class="text-center text-slate-400 py-6">
-No data existing
-</td>
-</tr>
-
-{% endfor %}
-<tr id="noDataRow" style="display:none;">
-<td colspan="5" class="text-center text-slate-400 py-6">
-No data existing
-</td>
-</tr>
-
-</tbody>
-
-</table>
-
+                <tr id="noDataRowFiltered" style="display:none;">
+                    <td colspan="6" class="text-center text-slate-400 py-12">
+                        <i class="fas fa-search text-3xl text-slate-300 mb-2 block"></i>
+                        No employees found matching your search.
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 </div>
 
-<!-- JavaScript Filter -->
+<!-- ========================================== -->
+<!-- Edit Password Modal Dialog                -->
+<!-- ========================================== -->
+<div id="editPasswordModal" class="fixed inset-0 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs z-50 p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center font-bold text-base shadow-xs">
+                    <i class="fas fa-key"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900 tracking-tight leading-tight">
+                        Edit Employee Password
+                    </h3>
+                    <p id="editPasswordSubtitle" class="text-xs text-slate-500 mt-0.5">
+                        Update password for employee
+                    </p>
+                </div>
+            </div>
+            <button type="button" onclick="closeEditPasswordModal()" class="text-slate-400 hover:text-slate-700 p-2 text-sm rounded-xl hover:bg-slate-100 transition-colors">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
 
+        <form id="editPasswordForm" onsubmit="submitPasswordChange(event)" class="p-5 space-y-4">
+            {% csrf_token %}
+            <input type="hidden" id="editEmpId" name="emp_id">
+
+            <div>
+                <label for="newPasswordInput" class="block text-xs font-bold text-slate-700 mb-1.5">
+                    New Password <span class="text-rose-500">*</span>
+                </label>
+                <div class="relative">
+                    <input type="password" id="newPasswordInput" name="new_password" required minlength="4"
+                           placeholder="Enter new password..."
+                           class="w-full bg-white border border-slate-300 pl-3.5 pr-20 py-2.5 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 text-slate-900 font-mono" />
+                    
+                    <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                        <button type="button" onclick="toggleNewPasswordVisibility()"
+                                class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition-colors cursor-pointer"
+                                title="Show / Hide">
+                            <i id="newPwdEyeIcon" class="far fa-eye text-xs"></i>
+                        </button>
+                        <button type="button" onclick="generateRandomPassword()"
+                                class="px-2 py-1 text-[11px] font-bold bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-600 rounded-lg transition-colors cursor-pointer"
+                                title="Generate secure password">
+                            <i class="fas fa-dice mr-0.5"></i> Gen
+                        </button>
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1.5 flex items-center gap-1">
+                    <i class="fas fa-shield-alt text-emerald-500"></i> Encrypted with SECRET_KEY and updated in system login.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-100">
+                <button type="button" onclick="closeEditPasswordModal()"
+                        class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" id="savePasswordBtn"
+                        class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                    <i class="fas fa-check"></i> Save Password
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- JavaScript Logic -->
 <script>
-
+// Filter logic
 const searchInput = document.getElementById("searchInput");
 const roleFilter = document.getElementById("roleFilter");
 const rows = document.querySelectorAll("#employeeTable tr[data-name]");
-const noDataRow = document.getElementById("noDataRow");
+const noDataRowFiltered = document.getElementById("noDataRowFiltered");
 
 function filterEmployees() {
-
     const searchValue = searchInput.value.toLowerCase();
     const roleValue = roleFilter.value;
 
     let visibleCount = 0;
 
     rows.forEach(row => {
-
         const name = row.dataset.name || "";
         const code = row.dataset.code || "";
         const role = row.dataset.role || "";
@@ -155,20 +273,179 @@ function filterEmployees() {
         } else {
             row.style.display = "none";
         }
-
     });
 
-    if (visibleCount === 0) {
-        noDataRow.style.display = "";
-    } else {
-        noDataRow.style.display = "none";
+    if (noDataRowFiltered) {
+        noDataRowFiltered.style.display = (visibleCount === 0 && rows.length > 0) ? "" : "none";
     }
-
 }
 
-searchInput.addEventListener("keyup", filterEmployees);
-roleFilter.addEventListener("change", filterEmployees);
+if (searchInput) searchInput.addEventListener("keyup", filterEmployees);
+if (roleFilter) roleFilter.addEventListener("change", filterEmployees);
 
+// ----------------------------------------------------
+// Password Visibility Toggle (Encrypted <-> Decrypted)
+// ----------------------------------------------------
+function toggleEmpPassword(empId) {
+    const masked = document.getElementById(`pwd-masked-${empId}`);
+    const plain = document.getElementById(`pwd-plain-${empId}`);
+    const icon = document.getElementById(`pwd-icon-${empId}`);
+
+    if (!masked || !plain) return;
+
+    if (plain.classList.contains('hidden')) {
+        // Show Decrypted plain password
+        masked.classList.add('hidden');
+        plain.classList.remove('hidden');
+        if (icon) {
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        }
+    } else {
+        // Show Masked encrypted dots
+        plain.classList.add('hidden');
+        masked.classList.remove('hidden');
+        if (icon) {
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+}
+
+// ----------------------------------------------------
+// Copy Password
+// ----------------------------------------------------
+function copyEmpPassword(empId) {
+    const plain = document.getElementById(`pwd-plain-${empId}`);
+    if (!plain) return;
+
+    const textToCopy = plain.textContent.trim();
+    if (textToCopy && textToCopy !== '••••••••') {
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            showToast('Password copied to clipboard!');
+        }).catch(() => {
+            showToast('Failed to copy');
+        });
+    } else {
+        showToast('Password not available');
+    }
+}
+
+// ----------------------------------------------------
+// Toast Feedback
+// ----------------------------------------------------
+function showToast(msg) {
+    const toast = document.getElementById('copyToast');
+    const toastMsg = document.getElementById('copyToastMsg');
+    if (!toast) return;
+
+    if (toastMsg) toastMsg.textContent = msg;
+    toast.classList.remove('translate-y-20', 'opacity-0');
+    toast.classList.add('translate-y-0', 'opacity-100');
+
+    setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+    }, 2400);
+}
+
+// ----------------------------------------------------
+// Edit Password Modal
+// ----------------------------------------------------
+let activeEmpId = null;
+
+function openEditPasswordModal(empId, username, fullName) {
+    activeEmpId = empId;
+    document.getElementById('editEmpId').value = empId;
+    document.getElementById('editPasswordSubtitle').textContent = `@${username} (${fullName})`;
+    
+    const input = document.getElementById('newPasswordInput');
+    input.value = '';
+    input.type = 'password';
+    document.getElementById('newPwdEyeIcon').className = 'far fa-eye text-xs';
+
+    const modal = document.getElementById('editPasswordModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.body.classList.add('overflow-hidden');
+
+    setTimeout(() => input.focus(), 80);
+}
+
+function closeEditPasswordModal() {
+    const modal = document.getElementById('editPasswordModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    document.body.classList.remove('overflow-hidden');
+    activeEmpId = null;
+}
+
+function toggleNewPasswordVisibility() {
+    const input = document.getElementById('newPasswordInput');
+    const icon = document.getElementById('newPwdEyeIcon');
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.className = 'far fa-eye-slash text-xs';
+    } else {
+        input.type = 'password';
+        icon.className = 'far fa-eye text-xs';
+    }
+}
+
+function generateRandomPassword() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
+    let result = '';
+    for (let i = 0; i < 10; i++) {
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    const input = document.getElementById('newPasswordInput');
+    input.value = result;
+    input.type = 'text';
+    document.getElementById('newPwdEyeIcon').className = 'far fa-eye-slash text-xs';
+}
+
+function submitPasswordChange(e) {
+    e.preventDefault();
+    if (!activeEmpId) return;
+
+    const btn = document.getElementById('savePasswordBtn');
+    const oldHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Saving...';
+
+    const form = document.getElementById('editPasswordForm');
+    const formData = new FormData(form);
+
+    fetch(`/employees/${activeEmpId}/password/`, {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+
+        if (data.success) {
+            // Update the plain password span in the table immediately
+            const plainSpan = document.getElementById(`pwd-plain-${activeEmpId}`);
+            if (plainSpan) {
+                plainSpan.textContent = data.new_password;
+            }
+            closeEditPasswordModal();
+            showToast(data.message || 'Password updated successfully!');
+        } else {
+            alert(data.message || 'Failed to update password');
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+        alert('Network or server error updating password.');
+    });
+}
 </script>
 
 {% endblock %}

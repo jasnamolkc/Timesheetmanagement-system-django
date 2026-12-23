@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}All Allocation Requests{% endblock %}
+
+{% block content %}
+<!-- Header Banner -->
+<div class="ui-card mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+        <div class="flex items-center gap-2 mb-1.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                <i class="fas fa-bell text-rose-500"></i> Allocation Requests
+            </span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Project Access Requests</h2>
+        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Manage team member project requests, grant project allocations, and review access history</p>
+
+        <!-- Filter tabs -->
+        <div class="mt-3 flex space-x-2 bg-slate-100 p-1 rounded-xl w-fit border border-slate-200">
+            <a href="?status=PENDING" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all {% if status_filter == 'PENDING' %}bg-white text-rose-600 shadow-2xs{% else %}text-slate-600 hover:text-slate-900{% endif %} flex items-center gap-1.5">
+                <span>Pending</span>
+                <span class="bg-rose-100 text-rose-800 text-[10px] font-black px-1.5 py-0.2 rounded-full">{{ total_pending }}</span>
+            </a>
+            <a href="?status=APPROVED" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all {% if status_filter == 'APPROVED' %}bg-white text-emerald-600 shadow-2xs{% else %}text-slate-600 hover:text-slate-900{% endif %} flex items-center gap-1.5">
+                <span>Approved</span>
+                <span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-1.5 py-0.2 rounded-full">{{ total_approved }}</span>
+            </a>
+            <a href="?status=REJECTED" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all {% if status_filter == 'REJECTED' %}bg-white text-slate-700 shadow-2xs{% else %}text-slate-600 hover:text-slate-900{% endif %} flex items-center gap-1.5">
+                <span>Rejected</span>
+                <span class="bg-slate-200 text-slate-800 text-[10px] font-black px-1.5 py-0.2 rounded-full">{{ total_rejected }}</span>
+            </a>
+            <a href="?status=ALL" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all {% if status_filter == 'ALL' %}bg-white text-blue-600 shadow-2xs{% else %}text-slate-600 hover:text-slate-900{% endif %}">
+                All Requests
+            </a>
+        </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+        <a href="{% url 'project_list' %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-project-diagram text-slate-400"></i> Projects
+        </a>
+        <a href="{% url 'allocation_list' %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-user-tag text-slate-400"></i> Allocations Table
+        </a>
+    </div>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+    {% if requests %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50/80 text-slate-600 uppercase text-[11px] font-bold border-b border-slate-200">
+                <tr>
+                    <th class="px-6 py-3.5">Employee</th>
+                    <th class="px-6 py-3.5">Target Project</th>
+                    <th class="px-6 py-3.5">Reason / Work Scope</th>
+                    <th class="px-6 py-3.5">Requested At</th>
+                    <th class="px-6 py-3.5 text-center">Status</th>
+                    <th class="px-6 py-3.5 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-slate-700">
+                {% for req in requests %}
+                <tr class="hover:bg-slate-50/60 transition-colors">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <div class="w-9 h-9 rounded-xl {% if req.status == 'PENDING' %}bg-rose-100 text-rose-700 border border-rose-200{% elif req.status == 'APPROVED' %}bg-emerald-100 text-emerald-700 border border-emerald-200{% else %}bg-slate-200 text-slate-700 border border-slate-300{% endif %} flex items-center justify-center text-xs font-black mr-3 shadow-2xs">
+                                {{ req.employee.user.username|slice:":2"|upper }}
+                            </div>
+                            <div>
+                                <span class="font-bold text-slate-900 block leading-tight">
+                                    {{ req.employee.user.get_full_name|default:req.employee.user.username }}
+                                </span>
+                                <span class="text-[11px] text-slate-400 font-medium">@{{ req.employee.user.username }} • {{ req.employee.employee_code }}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
+                                {{ req.project.project_code }}
+                            </span>
+                            <a href="{% url 'project_tracker' req.project.pk %}" class="font-bold text-slate-900 hover:text-blue-600 transition-colors">
+                                {{ req.project.name }}
+                            </a>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-xs text-slate-600 max-w-sm">
+                        <p class="truncate" title="{{ req.reason }}">{{ req.reason|default:"No specific reason provided." }}</p>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">
+                        {{ req.created_at|date:"M d, Y H:i" }}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border
+                            {% if req.status == 'PENDING' %}bg-amber-50 text-amber-700 border-amber-200
+                            {% elif req.status == 'APPROVED' %}bg-emerald-50 text-emerald-700 border-emerald-200
+                            {% else %}bg-slate-100 text-slate-700 border-slate-200{% endif %}">
+                            <i class="fas {% if req.status == 'PENDING' %}fa-clock{% elif req.status == 'APPROVED' %}fa-check-circle{% else %}fa-times-circle{% endif %} text-[10px]"></i>
+                            {{ req.get_status_display }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">
+                        {% if req.status == 'PENDING' %}
+                        <div class="flex items-center justify-end gap-2">
+                            <form action="{% url 'approve_allocation_request' req.pk %}" method="post" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fas fa-check"></i> Approve
+                                </button>
+                            </form>
+                            <form action="{% url 'reject_allocation_request' req.pk %}" method="post" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" onclick="return confirm('Reject this request?');" class="px-3 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fas fa-times"></i> Reject
+                                </button>
+                            </form>
+                        </div>
+                        {% else %}
+                        <span class="text-xs text-slate-400">
+                            {% if req.reviewed_by %}by {{ req.reviewed_by.username }}{% else %}Processed{% endif %}
+                        </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="py-16 text-center">
+        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <i class="fas fa-inbox text-xl"></i>
+        </div>
+        <h4 class="text-base font-bold text-slate-800">No {{ status_filter|title }} Requests</h4>
+        <p class="text-xs text-slate-400 mt-1">There are no allocation requests matching the selected filter.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

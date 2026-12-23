@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Allocation Requests - {{ project.name }}{% endblock %}
+
+{% block content %}
+<div class="ui-card mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+        <div class="flex items-center gap-2 mb-1.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                <i class="fas fa-bell text-rose-500"></i> Allocation Requests
+            </span>
+            <span class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
+                {{ project.project_code }}
+            </span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">{{ project.name }}</h2>
+        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Review and approve team member allocation requests for this project</p>
+    </div>
+    <div class="flex items-center gap-2">
+        <a href="{% url 'project_list' %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs transition-colors">
+            ← Projects
+        </a>
+        <a href="{% url 'allocation_list' %}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-xs transition-colors">
+            View All Allocations
+        </a>
+    </div>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2 bg-slate-50/50">
+        <div class="flex items-center gap-2">
+            <i class="fas fa-users-cog text-blue-600 text-sm"></i>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Access Requests</span>
+            <span class="text-xs font-black bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">{{ pending_count }} Pending</span>
+        </div>
+    </div>
+
+    {% if requests %}
+    <div class="divide-y divide-slate-100">
+        {% for req in requests %}
+        <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/60 transition-colors">
+            <div class="flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-xl {% if req.status == 'PENDING' %}bg-rose-100 text-rose-700 border border-rose-200{% elif req.status == 'APPROVED' %}bg-emerald-100 text-emerald-700 border border-emerald-200{% else %}bg-slate-200 text-slate-700{% endif %} flex items-center justify-center text-xs font-black shrink-0 shadow-2xs">
+                    {{ req.employee.user.username|slice:":2"|upper }}
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-bold text-slate-900 text-sm">
+                            {{ req.employee.user.get_full_name|default:req.employee.user.username }}
+                        </span>
+                        <span class="text-xs font-mono text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
+                            {{ req.employee.employee_code }}
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md
+                            {% if req.status == 'PENDING' %}bg-amber-100 text-amber-800 border border-amber-200
+                            {% elif req.status == 'APPROVED' %}bg-emerald-100 text-emerald-800 border border-emerald-200
+                            {% else %}bg-slate-200 text-slate-700 border border-slate-300{% endif %}">
+                            {{ req.get_status_display }}
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-600 mt-1.5 italic bg-slate-50 p-2.5 rounded-xl border border-slate-100 max-w-xl">
+                        "{{ req.reason|default:'No specific notes provided.' }}"
+                    </p>
+                    <div class="flex items-center gap-3 mt-2 text-[11px] text-slate-400">
+                        <span><i class="far fa-clock mr-1"></i> Requested: {{ req.created_at|date:"M d, Y H:i" }}</span>
+                        {% if req.reviewed_by %}
+                        <span><i class="fas fa-user-check mr-1"></i> Reviewed by {{ req.reviewed_by.username }} on {{ req.reviewed_at|date:"M d, Y" }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            {% if req.status == 'PENDING' %}
+            <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+                <form action="{% url 'approve_allocation_request' req.pk %}" method="post" class="inline">
+                    {% csrf_token %}
+                    <button type="submit" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i class="fas fa-check"></i> Approve & Allocate
+                    </button>
+                </form>
+                <form action="{% url 'reject_allocation_request' req.pk %}" method="post" class="inline">
+                    {% csrf_token %}
+                    <button type="submit" onclick="return confirm('Reject this request?');" class="px-3 py-2 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i class="fas fa-times"></i> Reject
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="py-16 text-center">
+        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <i class="fas fa-inbox text-xl"></i>
+        </div>
+        <h4 class="text-sm font-bold text-slate-800">No Allocation Requests</h4>
+        <p class="text-xs text-slate-400 mt-1">There are no pending or past allocation requests for this project.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

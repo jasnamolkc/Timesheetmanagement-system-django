@@ -1,0 +1,133 @@
+<div class="mb-4 flex items-center justify-between pb-3.5 border-b border-slate-100">
+    <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center font-bold text-base shadow-xs">
+            <i class="fas fa-bell"></i>
+        </div>
+        <div>
+            <div class="flex items-center gap-2">
+                <h3 class="text-base font-extrabold text-slate-900 tracking-tight leading-tight">
+                    Project Allocation Requests
+                </h3>
+                <span class="bg-rose-500 text-white text-[11px] font-black px-2 py-0.5 rounded-full shadow-2xs">
+                    {{ pending_count }} Pending
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+                {{ project.project_code }} • {{ project.name }}
+            </p>
+        </div>
+    </div>
+    <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 p-2 text-sm rounded-xl hover:bg-slate-100 transition-colors">
+        <i class="fas fa-times"></i>
+    </button>
+</div>
+
+{% if requests %}
+<div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+    {% for req in requests %}
+    <div class="p-4 rounded-2xl border transition-all {% if req.status == 'PENDING' %}bg-white border-rose-200/90 shadow-xs ring-1 ring-rose-100{% elif req.status == 'APPROVED' %}bg-emerald-50/40 border-emerald-200/70{% else %}bg-slate-50 border-slate-200{% endif %}">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl {% if req.status == 'PENDING' %}bg-rose-100 text-rose-700 border border-rose-200{% elif req.status == 'APPROVED' %}bg-emerald-100 text-emerald-700 border border-emerald-200{% else %}bg-slate-200 text-slate-700{% endif %} flex items-center justify-center text-xs font-black shrink-0 shadow-2xs">
+                    {{ req.employee.user.username|slice:":2"|upper }}
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-bold text-slate-900 text-sm">
+                            {{ req.employee.user.get_full_name|default:req.employee.user.username }}
+                        </span>
+                        <span class="text-[11px] font-mono text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
+                            {{ req.employee.employee_code }}
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md
+                            {% if req.status == 'PENDING' %}bg-amber-100 text-amber-800 border border-amber-200
+                            {% elif req.status == 'APPROVED' %}bg-emerald-100 text-emerald-800 border border-emerald-200
+                            {% else %}bg-slate-200 text-slate-700 border border-slate-300{% endif %}">
+                            {{ req.get_status_display }}
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-600 mt-1 italic bg-slate-50 p-2 rounded-lg border border-slate-100">
+                        "{{ req.reason|default:'No specific notes provided.' }}"
+                    </p>
+                    <div class="flex items-center gap-3 mt-1.5 text-[11px] text-slate-400">
+                        <span><i class="far fa-clock mr-1"></i> Requested: {{ req.created_at|date:"M d, Y H:i" }}</span>
+                        {% if req.reviewed_by %}
+                        <span><i class="fas fa-user-check mr-1"></i> Reviewed by {{ req.reviewed_by.username }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            {% if req.status == 'PENDING' %}
+            <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+                <form action="{% url 'approve_allocation_request' req.pk %}" method="post" class="inline" onsubmit="handleRequestAction(event, this)">
+                    {% csrf_token %}
+                    <button type="submit" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i class="fas fa-check"></i> Approve & Allocate
+                    </button>
+                </form>
+                <form action="{% url 'reject_allocation_request' req.pk %}" method="post" class="inline" onsubmit="handleRequestAction(event, this)">
+                    {% csrf_token %}
+                    <button type="submit" class="px-3 py-2 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i class="fas fa-times"></i> Reject
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="py-12 text-center">
+    <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <i class="fas fa-inbox text-xl"></i>
+    </div>
+    <h4 class="text-sm font-bold text-slate-800">No Allocation Requests</h4>
+    <p class="text-xs text-slate-400 mt-1">There are no pending or past allocation requests for this project.</p>
+</div>
+{% endif %}
+
+<div class="mt-5 flex items-center justify-between pt-3.5 border-t border-slate-100">
+    <a href="{% url 'allocation_requests_list' %}" class="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
+        <i class="fas fa-list"></i> View All Requests
+    </a>
+    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors">
+        Close
+    </button>
+</div>
+
+<script>
+function handleRequestAction(e, form) {
+    e.preventDefault();
+    const btn = form.querySelector('button[type="submit"]');
+    const oldHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+
+    const formData = new FormData(form);
+    fetch(form.action, {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            // Reload page or close modal and refresh
+            window.location.reload();
+        } else {
+            alert(data.message || 'Error processing request');
+            btn.disabled = false;
+            btn.innerHTML = oldHtml;
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+        window.location.reload();
+    });
+}
+</script>

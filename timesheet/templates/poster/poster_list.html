@@ -3,149 +3,179 @@
 
 {% block content %}
 
-<div class="bg-slate-800 p-6 rounded-xl border border-slate-700">
-
-    <!-- Header -->
-    <div class="flex justify-between items-center mb-6">
-        <h2 class="text-xl font-semibold">Poster Generator</h2>
-
-        <div class="flex gap-2">
-            <a href="{% url 'create_poster' %}"
-               class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-white text-sm">
-                + Image Poster
-            </a>
-
-            <a href="{% url 'create_video_poster' %}"
-               class="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-lg text-white text-sm">
-                + Video Poster
-            </a>
+<!-- Header -->
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+    <div>
+        <div class="flex items-center gap-2 mb-1">
+            <span class="p-1.5 bg-purple-50 text-purple-600 rounded-lg text-xs font-bold border border-purple-100">
+                <i class="fas fa-magic"></i> Marketing Creative Suite
+            </span>
         </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Poster Generator</h2>
+        <p class="text-slate-500 text-sm mt-0.5">Generate high-impact social media posters and promotional video teasers</p>
     </div>
 
-    <!-- Toggle -->
-    <div class="mb-4 flex gap-4">
+    <div class="flex items-center gap-2.5 flex-wrap">
+        <a href="{% url 'create_poster' %}"
+           class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-xs hover:shadow-sm transition-all flex items-center gap-2">
+            <i class="fas fa-image"></i> New Image Poster
+        </a>
+
+        <a href="{% url 'create_video_poster' %}"
+           class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-xs hover:shadow-sm transition-all flex items-center gap-2">
+            <i class="fas fa-video"></i> New Video Poster
+        </a>
+    </div>
+</div>
+
+<!-- Tabs Toggle -->
+<div class="mb-6 flex items-center justify-between flex-wrap gap-3">
+    <div class="flex gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl w-fit border border-slate-200">
         <a href="?type=image"
-           class="px-4 py-2 rounded-lg text-sm 
+           class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2
            {% if request.GET.type != 'video' %}
-               bg-blue-600 text-white
+               bg-white text-blue-600 shadow-xs
            {% else %}
-               bg-slate-700 text-slate-300
+               text-slate-600 hover:text-slate-900
            {% endif %}">
-            Image Posters
+            <i class="fas fa-image {% if request.GET.type != 'video' %}text-blue-500{% else %}text-slate-400{% endif %}"></i>
+            <span>Image Posters</span>
         </a>
 
         <a href="?type=video"
-           class="px-4 py-2 rounded-lg text-sm 
+           class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2
            {% if request.GET.type == 'video' %}
-               bg-purple-600 text-white
+               bg-white text-purple-600 shadow-xs
            {% else %}
-               bg-slate-700 text-slate-300
+               text-slate-600 hover:text-slate-900
            {% endif %}">
-            Video Posters
+            <i class="fas fa-video {% if request.GET.type == 'video' %}text-purple-500{% else %}text-slate-400{% endif %}"></i>
+            <span>Video Posters</span>
         </a>
     </div>
 
-    <!-- Table -->
-    <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left text-slate-300">
+    <span class="text-xs text-slate-400 font-medium">Showing {% if request.GET.type == 'video' %}video promo assets{% else %}instagram & social graphics{% endif %}</span>
+</div>
 
-            <thead class="text-xs uppercase bg-slate-900 text-slate-400">
+<!-- Content Grid / Table -->
+<div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left text-slate-700">
+            <thead class="text-[11px] uppercase bg-slate-50/80 text-slate-600 font-bold border-b border-slate-200">
                 <tr>
-                    <th class="px-4 py-3">Preview</th>
-                    <th class="px-4 py-3">Title</th>
-                    <th class="px-4 py-3">Created</th>
-                    <th class="px-4 py-3 text-right">Actions</th>
+                    <th class="px-6 py-3.5 w-32">Visual Preview</th>
+                    <th class="px-6 py-3.5">Campaign Title</th>
+                    <th class="px-6 py-3.5">Date Created</th>
+                    <th class="px-6 py-3.5 text-right">Actions</th>
                 </tr>
             </thead>
 
-            <tbody>
-
+            <tbody class="divide-y divide-slate-100">
                 {% for poster in posters %}
-
                     {% if request.GET.type == "video" %}
                         {% if poster.content_video %}
-
-                        <tr class="border-b border-slate-700 hover:bg-slate-900">
-
-                           <td class="px-4 py-3">
+                        <tr class="hover:bg-slate-50/80 transition-colors group">
+                            <!-- Video Thumbnail -->
+                            <td class="px-6 py-3.5">
                                 {% if poster.video_thumbnail %}
-                                    <div class="relative w-20 h-16">
-                                        <img src="{{ poster.video_thumbnail.url }}"
-                                            class="w-20 h-16 object-cover rounded">
-
-                                        <!-- ▶ Play Icon -->
-                                        <div class="absolute inset-0 flex items-center justify-center">
-                                            <i class="fas fa-play text-white text-xs bg-black/50 px-2 py-1 rounded-full"></i>
+                                    <div class="relative w-24 h-16 rounded-xl overflow-hidden border border-slate-200 shadow-2xs group-hover:shadow-sm transition-all">
+                                        <img src="{{ poster.video_thumbnail.url }}" alt="{{ poster.title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                        <div class="absolute inset-0 flex items-center justify-center bg-slate-900/30 group-hover:bg-slate-900/40 transition-colors">
+                                            <span class="w-7 h-7 rounded-full bg-white/90 text-purple-600 flex items-center justify-center text-xs shadow-sm">
+                                                <i class="fas fa-play text-[10px] ml-0.5"></i>
+                                            </span>
                                         </div>
                                     </div>
                                 {% else %}
-                                    <span class="text-slate-500 text-xs">No Preview</span>
+                                    <div class="w-24 h-16 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 text-xs font-semibold">
+                                        <i class="fas fa-video mr-1"></i> Video
+                                    </div>
                                 {% endif %}
                             </td>
 
-                            <td class="px-4 py-3 text-white">{{ poster.title }}</td>
-
-                            <td class="px-4 py-3">
-                                {{ poster.created_at|date:"M d, Y" }}
+                            <!-- Title -->
+                            <td class="px-6 py-3.5">
+                                <span class="font-bold text-slate-900 text-sm block group-hover:text-purple-600 transition-colors leading-tight">{{ poster.title }}</span>
+                                <span class="text-[11px] text-purple-600 bg-purple-50 border border-purple-100 px-2 py-0.5 rounded-md inline-block mt-1 font-semibold">Video Promotional</span>
                             </td>
 
-                            <td class="px-4 py-3 text-right space-x-2">
+                            <!-- Created -->
+                            <td class="px-6 py-3.5 text-slate-500 text-xs font-medium">
+                                <div class="flex items-center gap-1.5">
+                                    <i class="fas fa-calendar-alt text-slate-400"></i>
+                                    <span>{{ poster.created_at|date:"M d, Y" }}</span>
+                                </div>
+                            </td>
+
+                            <!-- Actions -->
+                            <td class="px-6 py-3.5 text-right whitespace-nowrap">
                                 <a href="{% url 'poster_video_detail' poster.id %}"
-                                   class="text-purple-400 text-xs hover:underline">
-                                    View
+                                   class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 font-bold text-xs transition-colors">
+                                    <i class="fas fa-play text-[10px]"></i> Play & Details
                                 </a>
                             </td>
-
                         </tr>
-
                         {% endif %}
-
                     {% else %}
                         {% if poster.instagram_image %}
-
-                        <tr class="border-b border-slate-700 hover:bg-slate-900">
-
-                            <td class="px-4 py-3">
-                                <img src="{{ poster.instagram_image.url }}"
-                                     class="w-16 h-16 object-cover rounded">
+                        <tr class="hover:bg-slate-50/80 transition-colors group">
+                            <!-- Image Thumbnail -->
+                            <td class="px-6 py-3.5">
+                                <div class="w-16 h-16 rounded-xl overflow-hidden border border-slate-200 shadow-2xs group-hover:shadow-sm transition-all">
+                                    <img src="{{ poster.instagram_image.url }}" alt="{{ poster.title }}"
+                                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                </div>
                             </td>
 
-                            <td class="px-4 py-3 text-white">{{ poster.title }}</td>
-
-                            <td class="px-4 py-3">
-                                {{ poster.created_at|date:"M d, Y" }}
+                            <!-- Title -->
+                            <td class="px-6 py-3.5">
+                                <span class="font-bold text-slate-900 text-sm block group-hover:text-blue-600 transition-colors leading-tight">{{ poster.title }}</span>
+                                <span class="text-[11px] text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md inline-block mt-1 font-semibold">Instagram Graphic</span>
                             </td>
 
-                            <td class="px-4 py-3 text-right space-x-2">
+                            <!-- Created -->
+                            <td class="px-6 py-3.5 text-slate-500 text-xs font-medium">
+                                <div class="flex items-center gap-1.5">
+                                    <i class="fas fa-calendar-alt text-slate-400"></i>
+                                    <span>{{ poster.created_at|date:"M d, Y" }}</span>
+                                </div>
+                            </td>
+
+                            <!-- Actions -->
+                            <td class="px-6 py-3.5 text-right whitespace-nowrap space-x-2">
                                 <a href="{% url 'poster_detail' poster.id %}"
-                                   class="text-blue-400 text-xs hover:underline">
-                                    View
+                                   class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 font-bold text-xs transition-colors">
+                                    <i class="fas fa-eye text-[10px]"></i> View
                                 </a>
 
                                 <a href="{% url 'download_all' poster.id %}"
-                                   class="text-green-400 text-xs hover:underline">
-                                    Download
+                                   class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 font-bold text-xs transition-colors">
+                                    <i class="fas fa-download text-[10px]"></i> Download
                                 </a>
                             </td>
-
                         </tr>
-
                         {% endif %}
                     {% endif %}
 
                 {% empty %}
                 <tr>
-                    <td colspan="4" class="text-center py-6 text-slate-400">
-                        No posters found
+                    <td colspan="4" class="text-center py-14 text-slate-400">
+                        <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i class="fas fa-image text-2xl"></i>
+                        </div>
+                        <h4 class="text-base font-bold text-slate-700 mb-1">No Posters Created Yet</h4>
+                        <p class="text-xs text-slate-400 max-w-sm mx-auto mb-4">Generate engaging visual posters or promotional videos for your brand campaigns.</p>
+                        <a href="{% url 'create_poster' %}"
+                           class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
+                            <i class="fas fa-plus"></i> Create Image Poster
+                        </a>
                     </td>
                 </tr>
                 {% endfor %}
 
             </tbody>
-
         </table>
     </div>
-
 </div>
 
 {% endblock %}

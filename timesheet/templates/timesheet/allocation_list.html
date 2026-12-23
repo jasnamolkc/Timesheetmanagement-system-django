@@ -3,64 +3,221 @@
 {% block title %}Allocations{% endblock %}
 
 {% block content %}
-<div class="flex justify-between items-center mb-8">
-    <h2 class="text-3xl font-bold">Project Allocations</h2>
-    <a href="{% url 'allocation_create' %}" onclick="openModal(this.href); return false;" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold transition-colors flex items-center">
-        <i class="fas fa-plus mr-2"></i> New Allocation
-    </a>
+<!-- Page Header -->
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+    <div>
+        <div class="flex items-center gap-2 mb-1">
+            <span class="p-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold border border-blue-100">
+                <i class="fas fa-user-tag"></i> Resource Management
+            </span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Project Allocations</h2>
+        <p class="text-slate-500 text-sm mt-0.5">Manage team assignments, roles, and capacity distribution across active projects</p>
+    </div>
+    <div class="flex items-center gap-2.5">
+        <a href="{% url 'project_list' %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-xl font-bold shadow-xs transition-colors text-xs flex items-center gap-1.5">
+            <i class="fas fa-project-diagram text-slate-400"></i> View Projects
+        </a>
+        <a href="{% url 'allocation_create' %}" onclick="openModal(this.href); return false;" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl font-bold shadow-xs hover:shadow-sm transition-all flex items-center text-xs gap-1.5">
+            <i class="fas fa-plus"></i> New Allocation
+        </a>
+    </div>
 </div>
 
-<div class="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden shadow-xl">
-    <table class="w-full text-left">
-        <thead class="bg-slate-700/50 text-slate-400 text-xs uppercase tracking-wider">
-            <tr>
-                <th class="px-6 py-4 font-semibold">Employee</th>
-                <th class="px-6 py-4 font-semibold">Project</th>
-                <th class="px-6 py-4 font-semibold text-center">Allocation %</th>
-                <th class="px-6 py-4 font-semibold">Role</th>
-                <th class="px-6 py-4 font-semibold">Period</th>
-                <th class="px-6 py-4 font-semibold text-right">Actions</th>
-            </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-700">
-            {% for allocation in allocations %}
-            <tr class="hover:bg-slate-700/30 transition-colors">
-                <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="flex items-center">
-                        <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs mr-3">
-                            {{ allocation.employee.user.username|slice:":2"|upper }}
+{% if pending_requests %}
+<!-- Pending Allocation Requests Card -->
+<div class="bg-white rounded-2xl border-2 border-rose-200 shadow-sm overflow-hidden mb-6">
+    <div class="p-4 sm:p-5 border-b border-rose-100 flex items-center justify-between flex-wrap gap-2 bg-gradient-to-r from-rose-50 via-orange-50 to-amber-50">
+        <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center text-xs shadow-xs animate-pulse">
+                <i class="fas fa-bell"></i>
+            </span>
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    Pending Employee Allocation Requests
+                    <span class="text-xs font-black bg-rose-500 text-white px-2 py-0.5 rounded-full shadow-2xs">{{ pending_requests.count }} Action Required</span>
+                </h3>
+                <p class="text-xs text-slate-500">Employees requesting access to active projects to log work and timesheets</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-rose-50/40 text-slate-600 uppercase text-[11px] font-bold border-b border-rose-100">
+                <tr>
+                    <th class="px-6 py-3.5">Employee</th>
+                    <th class="px-6 py-3.5">Requested Project</th>
+                    <th class="px-6 py-3.5">Reason / Work Details</th>
+                    <th class="px-6 py-3.5">Requested On</th>
+                    <th class="px-6 py-3.5 text-right">Decision</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-rose-50 text-slate-700">
+                {% for req in pending_requests %}
+                <tr class="hover:bg-rose-50/20 transition-colors">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 border border-rose-200 flex items-center justify-center text-xs font-black mr-3 shadow-2xs">
+                                {{ req.employee.user.username|slice:":2"|upper }}
+                            </div>
+                            <div>
+                                <span class="font-bold text-slate-900 block leading-tight">
+                                    {{ req.employee.user.get_full_name|default:req.employee.user.username }}
+                                </span>
+                                <span class="text-[11px] text-slate-400 font-medium">@{{ req.employee.user.username }} • {{ req.employee.employee_code }}</span>
+                            </div>
                         </div>
-                        <span class="font-medium text-slate-200">{{ allocation.employee.user.get_full_name|default:allocation.employee.user.username }}</span>
-                    </div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap font-medium text-blue-400">
-                    {{ allocation.project.name }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-center">
-                    <div class="w-full bg-slate-900 rounded-full h-2 w-24 mx-auto mb-1">
-                        <div class="bg-blue-500 h-2 rounded-full" style="width: {{ allocation.allocation_percentage }}%"></div>
-                    </div>
-                    <span class="text-xs font-bold">{{ allocation.allocation_percentage }}%</span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400">
-                    {{ allocation.role_in_project }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-xs text-slate-400">
-                    {{ allocation.start_date }} - {{ allocation.end_date }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <a href="{% url 'allocation_edit' allocation.pk %}" onclick="openModal(this.href); return false;" class="text-blue-400 hover:text-blue-300 mr-3"><i class="fas fa-edit"></i></a>
-                    <a href="{% url 'allocation_delete' allocation.pk %}" class="text-red-400 hover:text-red-300"><i class="fas fa-trash"></i></a>
-                </td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="6" class="px-6 py-12 text-center text-slate-500 italic">
-                    No allocations found.
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
+                                {{ req.project.project_code }}
+                            </span>
+                            <span class="font-bold text-slate-900">{{ req.project.name }}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-xs text-slate-600 max-w-xs">
+                        <p class="truncate" title="{{ req.reason }}">{{ req.reason|default:"No specific reason provided." }}</p>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">
+                        {{ req.created_at|date:"M d, Y H:i" }}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">
+                        <div class="flex items-center justify-end gap-2">
+                            <form action="{% url 'approve_allocation_request' req.pk %}" method="post" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fas fa-check"></i> Approve
+                                </button>
+                            </form>
+                            <form action="{% url 'reject_allocation_request' req.pk %}" method="post" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" onclick="return confirm('Reject this allocation request?');" class="px-3 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fas fa-times"></i> Reject
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Allocations Table Card -->
+<div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2 bg-slate-50/50">
+        <div class="flex items-center gap-2">
+            <i class="fas fa-users-cog text-blue-600 text-sm"></i>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Active Allocations</span>
+            <span class="text-xs font-black bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">{{ allocations.count }}</span>
+        </div>
+        <span class="text-xs text-slate-400 font-medium">Click on any allocation to edit or update workload percentage</span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50/80 text-slate-600 uppercase text-[11px] font-bold border-b border-slate-200">
+                <tr>
+                    <th class="px-6 py-3.5">Employee</th>
+                    <th class="px-6 py-3.5">Assigned Project</th>
+                    <th class="px-6 py-3.5 text-center">Workload Capacity</th>
+                    <th class="px-6 py-3.5">Project Role</th>
+                    <th class="px-6 py-3.5">Allocation Period</th>
+                    <th class="px-6 py-3.5 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-slate-700">
+                {% for allocation in allocations %}
+                <tr class="hover:bg-slate-50/70 transition-colors group">
+                    <!-- Employee -->
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-700 border border-blue-200/80 flex items-center justify-center text-xs font-black mr-3 shadow-2xs">
+                                {{ allocation.employee.user.username|slice:":2"|upper }}
+                            </div>
+                            <div>
+                                <span class="font-bold text-slate-900 block leading-tight">
+                                    {{ allocation.employee.user.get_full_name|default:allocation.employee.user.username }}
+                                </span>
+                                <span class="text-[11px] text-slate-400 font-medium">@{{ allocation.employee.user.username }}</span>
+                            </div>
+                        </div>
+                    </td>
+
+                    <!-- Project -->
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-mono font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200">
+                                {{ allocation.project.project_code }}
+                            </span>
+                            <a href="{% url 'project_tracker' allocation.project.id %}" class="font-bold text-slate-900 hover:text-blue-600 transition-colors">
+                                {{ allocation.project.name }}
+                            </a>
+                        </div>
+                    </td>
+
+                    <!-- Allocation % -->
+                    <td class="px-6 py-4 whitespace-nowrap text-center">
+                        <div class="inline-flex flex-col items-center">
+                            <div class="w-28 bg-slate-100 rounded-full h-2 mb-1 overflow-hidden border border-slate-200">
+                                <div class="bg-gradient-to-r from-blue-500 to-indigo-600 h-2 rounded-full transition-all" style="width: {{ allocation.allocation_percentage|default:0 }}%"></div>
+                            </div>
+                            <span class="text-xs font-black text-slate-800 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md">
+                                {% if allocation.allocation_percentage is not None %}{{ allocation.allocation_percentage|floatformat:0 }}%{% else %}—{% endif %}
+                            </span>
+                        </div>
+                    </td>
+
+                    <!-- Role -->
+                    <td class="px-6 py-4 whitespace-nowrap text-xs">
+                        <span class="px-2.5 py-1 font-bold bg-indigo-50 text-indigo-700 rounded-lg border border-indigo-100/80">
+                            {{ allocation.role_in_project|default:"Team Member" }}
+                        </span>
+                    </td>
+
+                    <!-- Period -->
+                    <td class="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">
+                        <div class="flex items-center gap-1.5">
+                            <i class="fas fa-calendar-alt text-slate-400 text-[11px]"></i>
+                            <span>{{ allocation.start_date|date:"M d, Y" }} – {{ allocation.end_date|date:"M d, Y" }}</span>
+                        </div>
+                    </td>
+
+                    <!-- Actions -->
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-xs">
+                        <div class="inline-flex items-center space-x-1.5">
+                            <a href="{% url 'allocation_edit' allocation.pk %}" onclick="openModal(this.href); return false;" title="Edit Allocation"
+                               class="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors border border-transparent hover:border-blue-100">
+                                <i class="fas fa-edit text-sm"></i>
+                            </a>
+                            <a href="{% url 'allocation_delete' allocation.pk %}" title="Delete Allocation"
+                               class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-transparent hover:border-rose-100">
+                                <i class="fas fa-trash text-sm"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="px-6 py-14 text-center text-slate-400">
+                        <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i class="fas fa-user-tag text-2xl"></i>
+                        </div>
+                        <h4 class="text-base font-bold text-slate-700 mb-1">No Project Allocations Found</h4>
+                        <p class="text-xs text-slate-400 max-w-sm mx-auto mb-4">Assign team members to projects to manage workload capacity and track dedicated hours.</p>
+                        <a href="{% url 'allocation_create' %}" onclick="openModal(this.href); return false;"
+                           class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
+                            <i class="fas fa-plus"></i> Create First Allocation
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 {% endblock %}

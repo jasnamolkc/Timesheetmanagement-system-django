@@ -1,82 +1,176 @@
 {% extends "base.html" %}
 
-{% block title %}Milestones{% endblock %}
+{% block title %}Milestones - {{ project.name }}{% endblock %}
 
 {% block content %}
 
-<div class="mb-8">
-    <h2 class="text-3xl font-bold text-white">
-        Milestones - {{ project.name }}
-    </h2>
-    <p class="text-slate-400 text-sm mt-1">
-        Project Code: {{ project.project_code }}
-    </p>
+<!-- Breadcrumb -->
+<div class="flex items-center gap-2 text-xs text-slate-400 mb-4 font-medium">
+    <a href="{% url 'project_list' %}" class="hover:text-blue-600 transition-colors">Projects</a>
+    <i class="fas fa-chevron-right text-[10px]"></i>
+    <a href="{% url 'project_tracker' project.id %}" class="hover:text-blue-600 transition-colors">{{ project.name }}</a>
+    <i class="fas fa-chevron-right text-[10px]"></i>
+    <span class="text-slate-600 font-bold">Milestones</span>
 </div>
 
-<!-- Milestone List -->
-<div class="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden">
+<!-- Header -->
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+    <div>
+        <div class="flex items-center gap-2 mb-1">
+            <span class="p-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold border border-blue-100">
+                <i class="fas fa-flag-checkered"></i> Project Timeline
+            </span>
+            <span class="font-mono text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                {{ project.project_code }}
+            </span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            Milestones & Deliverables
+        </h2>
+        <p class="text-slate-500 text-sm mt-0.5">
+            Key stage goals and delivery milestones for <strong class="text-slate-800">{{ project.name }}</strong>
+        </p>
+    </div>
 
-    <table class="w-full text-sm text-left">
-        <thead class="bg-slate-900 text-slate-400 uppercase text-xs">
-            <tr>
-                <th class="px-6 py-3">Name</th>
-                <th class="px-6 py-3">Start Date</th>
-                <th class="px-6 py-3">Due Date</th>
-                <th class="px-6 py-3">Status</th>
-            </tr>
-        </thead>
-
-        <tbody class="divide-y divide-slate-700">
-
-            {% for milestone in milestones %}
-            <tr class="hover:bg-slate-700/40 transition">
-                <td class="px-6 py-4 font-semibold text-white">
-                    {{ milestone.name }}
-                </td>
-
-                <td class="px-6 py-4 text-slate-300">
-                    {{ milestone.start_date }}
-                </td>
-
-                <td class="px-6 py-4 text-slate-300">
-                    {{ milestone.due_date }}
-                </td>
-
-                <td class="px-6 py-4">
-                    {% if milestone.due_date < today %}
-                        <span class="px-2 py-1 text-xs rounded bg-red-500/10 text-red-400">
-                            Overdue
-                        </span>
-                    {% elif milestone.start_date > today %}
-                        <span class="px-2 py-1 text-xs rounded bg-blue-500/10 text-blue-400">
-                            Upcoming
-                        </span>
-                    {% else %}
-                        <span class="px-2 py-1 text-xs rounded bg-emerald-500/10 text-emerald-400">
-                            In Progress
-                        </span>
-                    {% endif %}
-                </td>
-            </tr>
-
-            {% empty %}
-            <tr>
-                <td colspan="4" class="text-center py-10 text-slate-500">
-                    No milestones found.
-                </td>
-            </tr>
-            {% endfor %}
-
-        </tbody>
-    </table>
-
+    <div class="flex items-center gap-2 flex-wrap">
+        {% if tab_perms.tracker %}
+        <a href="{% url 'project_tracker' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-route text-blue-600"></i> Tracker
+        </a>
+        {% endif %}
+        {% if tab_perms.servers %}
+        <a href="{% url 'project_servers' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-server text-indigo-600"></i> Servers ({{ project.active_servers_count }})
+        </a>
+        {% endif %}
+        <span class="bg-emerald-600 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs flex items-center gap-1.5">
+            <i class="fas fa-flag-checkered"></i> Milestones
+        </span>
+        {% if tab_perms.documents %}
+        <a href="{% url 'project_documents' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-file-alt text-amber-600"></i> Docs
+        </a>
+        {% endif %}
+        {% if tab_perms.devops %}
+        <a href="{% url 'project_devops' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-terminal text-indigo-600"></i> DevOps
+        </a>
+        {% endif %}
+        {% if tab_perms.bugs %}
+        <a href="{% url 'project_bugs' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-bug text-rose-600"></i> Bugs ({{ project.open_bugs_count }})
+        </a>
+        {% endif %}
+        {% if is_admin %}
+        <a href="{% url 'project_tab_permissions' project.id %}" class="bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-shield-halved text-indigo-600"></i> Permissions
+        </a>
+        <a href="{% url 'project_edit' project.id %}" onclick="openModal(this.href); return false;"
+           class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5">
+            <i class="fas fa-plus"></i> Add Milestone
+        </a>
+        {% endif %}
+        <a href="{% url 'project_list' %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors">
+            ← Projects
+        </a>
+    </div>
 </div>
 
-<!-- Back Button -->
-<div class="mt-6">
+<!-- Milestone List Card -->
+<div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden mb-6">
+    <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2 bg-slate-50/50">
+        <div class="flex items-center gap-2">
+            <i class="fas fa-list-check text-blue-600 text-sm"></i>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Project Milestones</span>
+            <span class="text-xs font-black bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">{{ milestones.count }}</span>
+        </div>
+        <span class="text-xs text-slate-400 font-medium">Keep track of upcoming deadlines and delivery schedules</span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50/80 text-slate-600 uppercase text-[11px] font-bold border-b border-slate-200">
+                <tr>
+                    <th class="px-6 py-3.5">Milestone Name</th>
+                    <th class="px-6 py-3.5">Start Date</th>
+                    <th class="px-6 py-3.5">Target Due Date</th>
+                    <th class="px-6 py-3.5 text-center">Status</th>
+                </tr>
+            </thead>
+
+            <tbody class="divide-y divide-slate-100 text-slate-700">
+                {% for milestone in milestones %}
+                <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center text-xs font-bold shadow-2xs">
+                                <i class="fas fa-flag"></i>
+                            </div>
+                            <span class="font-bold text-slate-900 text-sm">{{ milestone.name }}</span>
+                        </div>
+                    </td>
+
+                    <td class="px-6 py-4 text-xs text-slate-600 font-medium whitespace-nowrap">
+                        <div class="flex items-center gap-1.5">
+                            <i class="fas fa-calendar-alt text-slate-400"></i>
+                            <span>{{ milestone.start_date|date:"M d, Y" }}</span>
+                        </div>
+                    </td>
+
+                    <td class="px-6 py-4 text-xs text-slate-600 font-medium whitespace-nowrap">
+                        <div class="flex items-center gap-1.5">
+                            <i class="fas fa-calendar-check text-slate-400"></i>
+                            <span>{{ milestone.due_date|date:"M d, Y" }}</span>
+                        </div>
+                    </td>
+
+                    <td class="px-6 py-4 whitespace-nowrap text-center">
+                        {% if milestone.due_date < today %}
+                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200 inline-flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Overdue
+                            </span>
+                        {% elif milestone.start_date > today %}
+                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-blue-50 text-blue-700 border border-blue-200 inline-flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Upcoming
+                            </span>
+                        {% else %}
+                            <span class="px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> In Progress
+                            </span>
+                        {% endif %}
+                    </td>
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-center py-14 text-slate-400">
+                        <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i class="fas fa-flag-checkered text-2xl"></i>
+                        </div>
+                        <h4 class="text-base font-bold text-slate-700 mb-1">No Milestones Defined</h4>
+                        <p class="text-xs text-slate-400 max-w-sm mx-auto mb-4">Milestones help track deliverables and delivery target dates for client reviews.</p>
+                        <a href="{% url 'project_edit' project.id %}" onclick="openModal(this.href); return false;"
+                           class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
+                            <i class="fas fa-plus"></i> Add First Milestone
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Bottom Navigation Actions -->
+<div class="flex items-center gap-3">
     <a href="{% url 'project_list' %}"
-       class="inline-block px-5 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600">
-        ← Back to Projects
+       class="inline-flex items-center px-4 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl text-xs hover:bg-slate-50 shadow-xs transition-colors">
+        <i class="fas fa-arrow-left mr-2 text-slate-400"></i> Back to Projects
+    </a>
+    <a href="{% url 'project_tracker' project.id %}"
+       class="inline-flex items-center px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs transition-colors">
+        <i class="fas fa-chart-line mr-2 text-blue-600"></i> Open Project Tracker
     </a>
 </div>
 

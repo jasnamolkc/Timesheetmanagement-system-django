@@ -1,4 +1,5 @@
 @import "tailwindcss";
 
-@source "../templates/**/*.html";
-@source "../**/templates/**/*.html";
+@source "../../templates/**/*.html";
+@source "../../**/*.py";
+@source "../js/**/*.js";

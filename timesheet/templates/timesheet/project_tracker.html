@@ -1,0 +1,446 @@
+{% extends "base.html" %}
+
+{% block title %}Project Tracker - {{ project.name }}{% endblock %}
+
+{% block content %}
+
+<!-- Header Banner -->
+<div class="ui-card mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+        <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/70">
+                <i class="fas fa-diagram-project text-blue-500"></i> Project Tracker
+            </span>
+            <span class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-lg border border-slate-200">
+                {{ project.project_code }}
+            </span>
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-lg
+                {% if project.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border border-emerald-200
+                {% elif project.status == 'DEPLOYMENT' %}bg-purple-50 text-purple-700 border-purple-200
+                {% elif project.status == 'TESTING' %}bg-amber-50 text-amber-700 border-amber-200
+                {% elif project.status == 'DEVELOPMENT' %}bg-blue-50 text-blue-700 border-blue-200
+                {% else %}bg-slate-100 text-slate-700 border-slate-200{% endif %}">
+                {{ project.get_status_display }}
+            </span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            {{ project.name }} - Progress Tracker
+        </h2>
+        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Real-time lifecycle tracking, completion forecast, and milestone delivery</p>
+    </div>
+
+    <!-- Quick Navigation Buttons -->
+    <div class="flex items-center gap-2 flex-wrap">
+        <span class="bg-blue-600 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs flex items-center gap-1.5">
+            <i class="fas fa-diagram-project"></i> Tracker
+        </span>
+        {% if tab_perms.servers %}
+        <a href="{% url 'project_servers' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-server text-indigo-600"></i> Servers ({{ project.active_servers_count }})
+        </a>
+        {% endif %}
+        {% if tab_perms.milestones %}
+        <a href="{% url 'project_milestones' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-flag-checkered text-emerald-600"></i> Milestones
+        </a>
+        {% endif %}
+        {% if tab_perms.documents %}
+        <a href="{% url 'project_documents' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-file-alt text-amber-600"></i> Docs
+        </a>
+        {% endif %}
+        {% if tab_perms.devops %}
+        <a href="{% url 'project_devops' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-terminal text-indigo-600"></i> DevOps
+        </a>
+        {% endif %}
+        {% if tab_perms.bugs %}
+        <a href="{% url 'project_bugs' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-bug text-rose-600"></i> Bugs ({{ project.open_bugs_count }})
+        </a>
+        {% endif %}
+        {% if is_admin %}
+        <a href="{% url 'project_tab_permissions' project.id %}" class="bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-shield-halved text-indigo-600"></i> Permissions
+        </a>
+        {% endif %}
+        <a href="{% url 'project_list' %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors">
+            ← Projects
+        </a>
+    </div>
+</div>
+
+{% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
+{% if project.pending_requests_count > 0 %}
+<div class="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200/90 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div class="flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <i class="fas fa-bell text-lg animate-bounce"></i>
+        </div>
+        <div>
+            <div class="flex items-center gap-2">
+                <h4 class="font-extrabold text-slate-900 text-sm">Pending Allocation Requests</h4>
+                <span class="bg-rose-500 text-white text-[11px] font-black px-2 py-0.5 rounded-full shadow-2xs">{{ project.pending_requests_count }} Pending</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-0.5">Team members have requested to be allocated to this project to log their tasks and timesheet hours.</p>
+        </div>
+    </div>
+    <button type="button" onclick="openModal('{% url 'project_allocation_requests' project.pk %}'); return false;"
+            class="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer">
+        <i class="fas fa-user-check"></i> Review & Approve Requests
+    </button>
+</div>
+{% endif %}
+{% endif %}
+
+<!-- ======================================================== -->
+<!-- PROJECT LIFECYCLE PIPELINE STEPPER -->
+<!-- ======================================================== -->
+<div class="ui-card mb-6">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 pb-4 border-b border-slate-100">
+        <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Software Lifecycle Pipeline</span>
+            <h3 class="text-lg font-extrabold text-slate-900 mt-0.5 flex items-center gap-2">
+                <i class="fas fa-diagram-project text-blue-600"></i> Stage {{ current_step }} of 5: {{ project.get_status_display }}
+            </h3>
+        </div>
+
+        {% if is_admin %}
+        <!-- Fast Stage Switcher -->
+        <form action="{% url 'project_update_stage' project.id %}" method="post" class="flex items-center gap-2">
+            {% csrf_token %}
+            <label for="stageSelect" class="text-xs font-bold text-slate-600 whitespace-nowrap">Advance Stage:</label>
+            <select id="stageSelect" name="status" onchange="this.form.submit()"
+                    class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500">
+                <option value="REQUIREMENT_ANALYSIS" {% if project.status == 'REQUIREMENT_ANALYSIS' %}selected{% endif %}>1. Requirement Analysis</option>
+                <option value="DEVELOPMENT" {% if project.status == 'DEVELOPMENT' %}selected{% endif %}>2. Development</option>
+                <option value="TESTING" {% if project.status == 'TESTING' %}selected{% endif %}>3. Testing & QA</option>
+                <option value="DEPLOYMENT" {% if project.status == 'DEPLOYMENT' %}selected{% endif %}>4. Deployment</option>
+                <option value="COMPLETED" {% if project.status == 'COMPLETED' %}selected{% endif %}>5. Completed / Delivered</option>
+            </select>
+        </form>
+        {% endif %}
+    </div>
+
+    <!-- Stepper Pipeline Track -->
+    <div class="relative pt-2 pb-2">
+        <!-- Connecting Line: Centered horizontally at circle center (top: 24px) -->
+        <div class="hidden md:block absolute top-[24px] left-[10%] right-[10%] h-1 bg-slate-100 z-0 rounded-full"></div>
+        <div class="hidden md:block absolute top-[24px] left-[10%] h-1 bg-emerald-500 z-0 rounded-full transition-all duration-500"
+             style="width: {% if current_step == 1 %}0%{% elif current_step == 2 %}20%{% elif current_step == 3 %}40%{% elif current_step == 4 %}60%{% else %}80%{% endif %};"></div>
+
+        <!-- 5 Steps -->
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-6 md:gap-2 relative z-10">
+            {% for s in stages %}
+            <div class="flex md:flex-col items-center text-left md:text-center group">
+                
+                <!-- Circle Step Icon -->
+                <div class="shrink-0 w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 mr-4 md:mr-0 md:mb-3 shadow-xs
+                    {% if s.state == 'completed' %}
+                        bg-emerald-600 text-white ring-4 ring-emerald-50
+                    {% elif s.state == 'current' %}
+                        bg-blue-600 text-white ring-4 ring-blue-100 shadow-md
+                    {% else %}
+                        bg-white text-slate-400 border-2 border-slate-200 shadow-2xs
+                    {% endif %}">
+                    {% if s.state == 'completed' %}
+                        <i class="fas fa-check text-sm"></i>
+                    {% else %}
+                        <i class="fas {{ s.icon }} text-base"></i>
+                    {% endif %}
+                </div>
+
+                <!-- Step Info -->
+                <div class="min-w-0">
+                    <span class="text-[10px] font-bold uppercase tracking-wider block
+                        {% if s.state == 'completed' %}text-emerald-600
+                        {% elif s.state == 'current' %}text-blue-600 font-extrabold
+                        {% else %}text-slate-400{% endif %}">
+                        Step {{ s.step }}
+                    </span>
+                    <h4 class="text-xs font-bold mt-0.5 truncate
+                        {% if s.state == 'completed' %}text-slate-900
+                        {% elif s.state == 'current' %}text-blue-700
+                        {% else %}text-slate-400{% endif %}">
+                        {{ s.label }}
+                    </h4>
+                    <p class="text-[11px] text-slate-400 mt-0.5 hidden md:block line-clamp-2">
+                        {{ s.short_desc }}
+                    </p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- PROJECT ESTIMATION & COMPLETION TIME OVERVIEW -->
+<!-- ======================================================== -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- Logged vs Estimated Hours -->
+    <div class="metric-card">
+        <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Logged vs Estimated</span>
+            <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                <i class="fas fa-clock text-xs"></i>
+            </div>
+        </div>
+        <div class="flex items-baseline gap-1.5 mb-2">
+            <h3 class="text-2xl font-black text-slate-900 tracking-tight">{{ total_logged|floatformat:1 }}</h3>
+            <span class="text-xs font-bold text-slate-400">/ {{ total_est|floatformat:1 }} hrs</span>
+        </div>
+        <!-- Progress bar -->
+        <div class="w-full bg-slate-100 rounded-full h-2 mb-2 overflow-hidden border border-slate-200/80">
+            <div class="bg-blue-600 h-2 rounded-full transition-all duration-500" style="width: {{ project.progress }}%;"></div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-500 font-semibold">
+            <span>{{ project.progress }}% of tasks finished</span>
+            <span class="text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 font-bold">Scope</span>
+        </div>
+    </div>
+
+    <!-- Remaining Hours -->
+    <div class="metric-card">
+        <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Remaining Hours</span>
+            <div class="w-8 h-8 rounded-lg {% if remaining_hrs == 0 %}bg-emerald-50 text-emerald-600 border-emerald-100{% else %}bg-amber-50 text-amber-600 border-amber-100{% endif %} flex items-center justify-center border shadow-2xs">
+                <i class="fas fa-hourglass-half text-xs"></i>
+            </div>
+        </div>
+        <div class="flex items-baseline gap-1.5 mb-2">
+            <h3 class="text-2xl font-black {% if remaining_hrs == 0 %}text-emerald-600{% else %}text-amber-600{% endif %} tracking-tight">
+                {{ remaining_hrs|floatformat:1 }}
+            </h3>
+            <span class="text-xs font-bold text-slate-400">hrs left</span>
+        </div>
+        <div class="pt-2 border-t border-slate-100">
+            <p class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+                <i class="fas {% if remaining_hrs == 0 %}fa-check-circle text-emerald-500{% else %}fa-clock text-amber-500{% endif %}"></i>
+                {% if remaining_hrs == 0 %}All estimated hours completed{% else %}Work needed to complete{% endif %}
+            </p>
+        </div>
+    </div>
+
+    <!-- Projected Finish Date -->
+    <div class="metric-card">
+        <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Target & Projected</span>
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs">
+                <i class="fas fa-calendar-alt text-xs"></i>
+            </div>
+        </div>
+        <div class="mb-2">
+            <h3 class="text-xl font-black text-slate-900 tracking-tight truncate">
+                {{ projected_date|date:"d M Y"|default:project.end_date|default:"Ongoing" }}
+            </h3>
+        </div>
+        <div class="pt-2 border-t border-slate-100">
+            <p class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+                <i class="fas fa-calendar-check text-emerald-500"></i>
+                {% if project.end_date %}Due: {{ project.end_date|date:"d M Y" }}{% else %}No hard deadline{% endif %}
+            </p>
+        </div>
+    </div>
+
+    <!-- Milestone Progress -->
+    <div class="metric-card">
+        <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Milestones Done</span>
+            <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100 shadow-2xs">
+                <i class="fas fa-flag-checkered text-xs"></i>
+            </div>
+        </div>
+        <div class="flex items-baseline gap-1.5 mb-2">
+            <h3 class="text-2xl font-black text-purple-700 tracking-tight">{{ project.milestone_progress }}%</h3>
+            <span class="text-xs font-bold text-slate-400">({{ milestones.count }} total)</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2 mb-2 overflow-hidden border border-slate-200/80">
+            <div class="bg-purple-600 h-2 rounded-full transition-all duration-500" style="width: {{ project.milestone_progress }}%;"></div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-500 font-semibold">
+            <span>{{ milestones.count }} key phases</span>
+            <span class="text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-100 font-bold">Roadmap</span>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- MILESTONES & TASKS TRACKING BREAKDOWN -->
+<!-- ======================================================== -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- Milestones Checklist (Left 2 cols) -->
+    <div class="lg:col-span-2 space-y-6">
+        <div class="ui-card">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                        <i class="fas fa-flag-checkered text-xs"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Project Milestones & Deliverables</h3>
+                        <p class="text-xs text-slate-500">Key phases and delivery deadlines</p>
+                    </div>
+                </div>
+                {% if is_admin %}
+                <button onclick="openModal('{% url 'milestone_create' %}?project={{ project.id }}')"
+                        class="text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1.5 rounded-xl transition-colors">
+                    + Add Milestone
+                </button>
+                {% endif %}
+            </div>
+
+            <div class="space-y-3">
+                {% for m in milestones %}
+                <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-50 hover:border-blue-200 transition-colors">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold
+                                {% if m.status == 'COMPLETED' %}bg-emerald-100 text-emerald-700
+                                {% elif m.status == 'IN_PROGRESS' %}bg-blue-100 text-blue-700
+                                {% else %}bg-slate-200 text-slate-600{% endif %}">
+                                {% if m.status == 'COMPLETED' %}✓{% else %}{{ forloop.counter }}{% endif %}
+                            </span>
+                            <h4 class="text-sm font-bold text-slate-900">{{ m.name }}</h4>
+                        </div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md
+                            {% if m.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border border-emerald-200
+                            {% elif m.status == 'IN_PROGRESS' %}bg-blue-50 text-blue-700 border border-blue-200
+                            {% else %}bg-slate-100 text-slate-600 border border-slate-200{% endif %}">
+                            {{ m.get_status_display }}
+                        </span>
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs text-slate-500 mt-2 pt-2 border-t border-slate-200/60 font-medium">
+                        <span>Due: <strong class="text-slate-700">{{ m.due_date|date:"d M Y"|default:"No date" }}</strong></span>
+                        <span>{{ m.tasks.count }} tasks • {{ m.progress }}% done</span>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="py-8 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                    <p class="text-xs italic">No milestones defined for this project yet.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Recent Tasks in this Project -->
+        <div class="ui-card">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100 shadow-2xs">
+                        <i class="fas fa-list-check text-xs"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Tasks Breakdown</h3>
+                        <p class="text-xs text-slate-500">Active assigned sprint tasks</p>
+                    </div>
+                </div>
+                <a href="{% url 'task_page' %}" class="text-xs font-bold text-blue-600 hover:text-blue-800">View All Tasks →</a>
+            </div>
+
+            <div class="divide-y divide-slate-100">
+                {% for t in tasks|slice:":6" %}
+                <div class="py-3 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/60 px-2 rounded-xl transition-colors">
+                    <div class="min-w-0 flex-1">
+                        <span class="font-bold text-slate-900 block truncate">{{ t.title }}</span>
+                        <span class="text-slate-400 text-[11px]">
+                            {% if t.assigned_to %}Assigned: {{ t.assigned_to.user.get_full_name|default:t.assigned_to.user.username }}{% else %}Unassigned{% endif %}
+                            • {{ t.estimated_hours }} hrs
+                        </span>
+                    </div>
+                    <span class="shrink-0 px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase
+                        {% if t.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border border-emerald-200
+                        {% elif t.status == 'IN_PROGRESS' %}bg-blue-50 text-blue-700 border border-blue-200
+                        {% else %}bg-amber-50 text-amber-700 border border-amber-200{% endif %}">
+                        {{ t.get_status_display }}
+                    </span>
+                </div>
+                {% empty %}
+                <div class="py-8 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                    <p class="text-xs italic">No tasks created for this project yet.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Sidebar: Quick Server Credentials & Team Info -->
+    <div class="space-y-6">
+        <!-- Quick Server Access -->
+        <div class="ui-card">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                        <i class="fas fa-server text-xs"></i>
+                    </div>
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                        Infrastructure & Servers
+                    </h4>
+                </div>
+                <a href="{% url 'project_servers' project.id %}" class="text-xs font-bold text-blue-600 hover:text-blue-800">
+                    Manage →
+                </a>
+            </div>
+
+            <div class="space-y-2.5 text-xs">
+                {% for s in servers %}
+                <div class="p-3 bg-slate-50/80 rounded-xl border border-slate-200/80 hover:border-blue-200 transition-colors">
+                    <div class="flex items-center justify-between gap-1 mb-1.5">
+                        <strong class="text-slate-900 truncate">{{ s.name }}</strong>
+                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                            {{ s.get_environment_display }}
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between text-slate-600 font-mono text-[11px]">
+                        <span>{{ s.host_or_ip }}{% if s.port %}:{{ s.port }}{% endif %}</span>
+                        <span class="text-slate-400">{{ s.username }}</span>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="py-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 mb-2">
+                    <p class="text-xs text-slate-400 italic">No server details recorded yet.</p>
+                </div>
+                {% if is_admin %}
+                <button onclick="openModal('{% url 'project_server_create' project.id %}')"
+                        class="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold py-2 rounded-xl text-xs border border-blue-200 transition-colors">
+                    + Add Server Details
+                </button>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Project Description & Team -->
+        <div class="ui-card">
+            <div class="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100">
+                <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs">
+                    <i class="fas fa-info-circle text-xs"></i>
+                </div>
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">About Project</h4>
+            </div>
+            
+            <p class="text-xs text-slate-600 leading-relaxed mb-4">
+                {{ project.description|default:"No description recorded for this service project." }}
+            </p>
+
+            <div class="pt-3 border-t border-slate-100 space-y-2 text-xs text-slate-500">
+                <div class="flex justify-between items-center">
+                    <span>Start Date:</span>
+                    <strong class="text-slate-800 font-bold">{{ project.start_date|date:"d M Y" }}</strong>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>Deadline:</span>
+                    <strong class="text-slate-800 font-bold">{{ project.end_date|date:"d M Y"|default:"Not specified" }}</strong>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>Allocated Members:</span>
+                    <strong class="text-slate-800 font-bold">{{ project.allocated_employees_count }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

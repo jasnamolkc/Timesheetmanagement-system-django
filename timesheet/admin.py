@@ -460,3 +460,52 @@ class PosterAdmin(admin.ModelAdmin):
         return "No Thumbnail"
 
     preview_thumbnail.short_description = "Video Thumbnail"
+
+
+# ---------------- BUG TRACKER (uBugTrack) ---------------- #
+
+class BugAttachmentInline(admin.TabularInline):
+    model = BugAttachment
+    extra = 1
+    readonly_fields = ('uploaded_at',)
+
+
+class BugCommentInline(admin.TabularInline):
+    model = BugComment
+    extra = 0
+    readonly_fields = ('created_at',)
+
+
+@admin.register(Bug)
+class BugAdmin(admin.ModelAdmin):
+    list_display = (
+        'bug_key',
+        'title',
+        'project',
+        'severity',
+        'priority',
+        'status',
+        'reported_by',
+        'assigned_to',
+        'due_date',
+        'created_at',
+    )
+    list_filter = (
+        'status',
+        'severity',
+        'priority',
+        'bug_type',
+        'environment',
+        'project',
+    )
+    search_fields = (
+        'bug_key',
+        'title',
+        'description',
+        'module_or_page',
+        'project__name',
+        'project__project_code',
+    )
+    autocomplete_fields = ('project', 'milestone', 'task', 'assigned_to')
+    readonly_fields = ('bug_key', 'resolved_at', 'created_at', 'updated_at')
+    inlines = [BugAttachmentInline, BugCommentInline]

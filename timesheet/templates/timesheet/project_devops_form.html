@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Edit DevOps Runbook - {{ project.name }}{% endblock %}
+
+{% block content %}
+<!-- Breadcrumb -->
+<div class="flex items-center gap-2 text-xs text-slate-400 mb-4 font-medium">
+    <a href="{% url 'project_list' %}" class="hover:text-blue-600 transition-colors">Projects</a>
+    <i class="fas fa-chevron-right text-[10px]"></i>
+    <a href="{% url 'project_tracker' project.id %}" class="hover:text-blue-600 transition-colors">{{ project.name }}</a>
+    <i class="fas fa-chevron-right text-[10px]"></i>
+    <a href="{% url 'project_devops' project.id %}" class="hover:text-blue-600 transition-colors">DevOps</a>
+    <i class="fas fa-chevron-right text-[10px]"></i>
+    <span class="text-slate-600 font-bold">Edit Runbook</span>
+</div>
+
+<div class="max-w-4xl mx-auto">
+    <div class="ui-card">
+        <div class="mb-6 flex items-center justify-between pb-4 border-b border-slate-100">
+            <div class="flex items-center space-x-3">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center font-bold text-lg shadow-xs">
+                    <i class="fas fa-terminal"></i>
+                </div>
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                        Configure DevOps Runbook
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Project: <strong>{{ project.name }}</strong> ({{ project.project_code }})</p>
+                </div>
+            </div>
+            <a href="{% url 'project_devops' project.id %}" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors">
+                Cancel
+            </a>
+        </div>
+
+        {% if form.non_field_errors %}
+        <div class="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl mb-4 text-xs flex items-center gap-2">
+            <i class="fas fa-circle-exclamation text-rose-500 shrink-0"></i>
+            <span class="font-bold">{{ form.non_field_errors.0 }}</span>
+        </div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="space-y-6">
+                <!-- Section 1: Server & SSH Access -->
+                <div class="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <i class="fas fa-server text-indigo-600 text-sm"></i>
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">1. Server & SSH Access</h4>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">SSH Command</label>
+                            {{ form.ssh_command }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. ssh root@82.29.160.180</span>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Server Password</label>
+                            {{ form.server_password }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. Car@12345bon</span>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Project Directory</label>
+                            {{ form.project_directory }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. /home/ubuntu/crm/crm-backend</span>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Virtualenv Activate Command</label>
+                            {{ form.virtualenv_path }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. source /home/ubuntu/.../env/bin/activate</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 2: Domains & Repository -->
+                <div class="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <i class="fas fa-globe text-blue-600 text-sm"></i>
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">2. Domains & Git Repository</h4>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Live Domain / URL</label>
+                            {{ form.live_domain }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. https://carbon-crm-test.carbongurukulam.in</span>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Admin Login URL</label>
+                            {{ form.admin_login_url }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. https://.../admin/</span>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">GitHub Repo URL</label>
+                            {{ form.github_repo_url }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. https://github.com/organization/repo.git</span>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">GitHub Token / PAT</label>
+                            {{ form.git_token_or_pat }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. ghp_xxxxxxxxxxxxxxxxxxxx</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Deployment Runbook & Daemon Restart -->
+                <div class="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <i class="fas fa-play text-emerald-600 text-sm"></i>
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">3. Deployment Runbook & Daemon</h4>
+                    </div>
+                    <div class="space-y-4 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Deployment Commands (One per line or bash script)</label>
+                            {{ form.deployment_commands }}
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Service / Daemon Restart Command</label>
+                            {{ form.service_restart_command }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. sudo systemctl restart vibe9k_oms</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 4: Dependencies & Environment -->
+                <div class="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <i class="fas fa-boxes-stacked text-amber-600 text-sm"></i>
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">4. Dependencies & Environment Variables</h4>
+                    </div>
+                    <div class="space-y-4 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Pip Packages / Requirements (Comma-separated or newline)</label>
+                            {{ form.pip_requirements }}
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">e.g. celery, daphne, django-cors-headers, django-filter</span>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Environment Variables (.env snippet)</label>
+                            {{ form.env_variables }}
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Architectural & Server Notes</label>
+                            {{ form.notes }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                <a href="{% url 'project_devops' project.id %}" class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors">
+                    Cancel
+                </a>
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5">
+                    <i class="fas fa-save"></i> Save DevOps Runbook
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
