@@ -1,0 +1,532 @@
+{% extends "base.html" %}
+
+{% block title %}DevOps Runbook - {{ project.name }}{% endblock %}
+
+{% block content %}
+
+<!-- Header Banner -->
+<div class="ui-card mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+        <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                <i class="fas fa-terminal text-indigo-600"></i> DevOps & Deployment Runbook
+            </span>
+            <span class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-lg border border-slate-200">
+                {{ project.project_code }}
+            </span>
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-lg
+                {% if project.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border border-emerald-200
+                {% elif project.status == 'DEPLOYMENT' %}bg-purple-50 text-purple-700 border border-purple-200
+                {% elif project.status == 'TESTING' %}bg-amber-50 text-amber-700 border border-amber-200
+                {% elif project.status == 'DEVELOPMENT' %}bg-blue-50 text-blue-700 border border-blue-200
+                {% else %}bg-slate-100 text-slate-700 border border-slate-200{% endif %}">
+                {{ project.get_status_display }}
+            </span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            {{ project.name }} - DevOps Workspace
+        </h2>
+        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Centralized server SSH, git deployment pipelines, virtualenv, and service controls</p>
+    </div>
+
+    <!-- Tab Navigation & Action Buttons -->
+    <div class="flex items-center gap-2 flex-wrap">
+        {% if tab_perms.tracker %}
+        <a href="{% url 'project_tracker' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-route text-blue-600"></i> Tracker
+        </a>
+        {% endif %}
+        {% if tab_perms.servers %}
+        <a href="{% url 'project_servers' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-server text-indigo-600"></i> Servers ({{ project.active_servers_count }})
+        </a>
+        {% endif %}
+        {% if tab_perms.milestones %}
+        <a href="{% url 'project_milestones' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-flag-checkered text-emerald-600"></i> Milestones
+        </a>
+        {% endif %}
+        {% if tab_perms.documents %}
+        <a href="{% url 'project_documents' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-file-alt text-amber-600"></i> Docs
+        </a>
+        {% endif %}
+        <span class="bg-indigo-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-xs flex items-center gap-1.5">
+            <i class="fas fa-terminal"></i> DevOps
+        </span>
+        {% if tab_perms.bugs %}
+        <a href="{% url 'project_bugs' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-bug text-rose-600"></i> Bugs ({{ project.open_bugs_count }})
+        </a>
+        {% endif %}
+        {% if is_admin %}
+        <a href="{% url 'project_tab_permissions' project.id %}" class="bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-bold px-3 py-2 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-shield-halved text-indigo-600"></i> Permissions
+        </a>
+        <button onclick="openModal('{% url 'project_devops_edit' project.id %}')"
+                class="bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-800 font-bold px-3.5 py-2 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer">
+            <i class="fas fa-pen-to-square"></i> Edit Runbook
+        </button>
+        {% endif %}
+        <a href="{% url 'project_list' %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors">
+            ← Projects
+        </a>
+    </div>
+</div>
+
+<!-- Copy Feedback Toast Notification -->
+<div id="copyToast" class="fixed bottom-6 right-6 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+    <i class="fas fa-check text-emerald-400"></i>
+    <span id="copyToastMsg">Copied to clipboard!</span>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- ========================================== -->
+    <!-- LEFT COLUMN: Server Terminal & Access Info -->
+    <!-- ========================================== -->
+    <div class="lg:col-span-2 space-y-6">
+
+        <!-- 1. SSH Server Terminal Card -->
+        <div class="bg-slate-950 rounded-2xl border border-slate-800 p-5 shadow-lg text-slate-100 relative overflow-hidden">
+            <!-- Window Bar -->
+            <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-800/80">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-rose-500/90 inline-block"></span>
+                    <span class="w-3 h-3 rounded-full bg-amber-500/90 inline-block"></span>
+                    <span class="w-3 h-3 rounded-full bg-emerald-500/90 inline-block"></span>
+                    <span class="text-xs font-mono font-bold text-slate-400 ml-2">bash — ssh-session</span>
+                </div>
+                {% if runbook.updated_at %}
+                <span class="text-[11px] font-mono text-slate-400">
+                    Updated {{ runbook.updated_at|date:"M d, Y H:i" }}
+                </span>
+                {% endif %}
+            </div>
+
+            <!-- SSH Command Row -->
+            <div class="mb-4">
+                <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <i class="fas fa-terminal text-emerald-400"></i> SSH Login Command
+                </label>
+                <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-3 font-mono text-xs sm:text-sm text-emerald-400 group">
+                    <span class="break-all select-all font-semibold" id="sshCommandVal">{{ runbook.ssh_command|default:"# No SSH command configured yet" }}</span>
+                    {% if runbook.ssh_command %}
+                    <button type="button" onclick="copyText('{{ runbook.ssh_command|escapejs }}', 'SSH Command copied!')"
+                            class="ml-3 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-sans font-bold transition-colors shrink-0 flex items-center gap-1 cursor-pointer">
+                        <i class="far fa-copy"></i> Copy
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Server Password & Directory Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                <!-- Server Password -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between text-xs text-slate-400 font-bold mb-1.5">
+                        <span class="flex items-center gap-1.5"><i class="fas fa-key text-amber-400"></i> Server Password</span>
+                        <div class="flex items-center gap-1">
+                            {% if runbook.server_password %}
+                            <button type="button" onclick="toggleServerPasswordVisibility()"
+                                    class="text-slate-400 hover:text-slate-200 px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer" title="Show/Hide">
+                                <i id="serverPwdEyeIcon" class="far fa-eye"></i>
+                            </button>
+                            <button type="button" onclick="copyText('{{ runbook.server_password|escapejs }}', 'Password copied!')"
+                                    class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer" title="Copy">
+                                <i class="far fa-copy"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="font-mono text-xs text-slate-200 font-semibold truncate" id="serverPasswordDisplay">
+                        {% if runbook.server_password %}
+                            <span id="maskedServerPwd">••••••••••••</span>
+                            <span id="plainServerPwd" class="hidden text-amber-300 select-all">{{ runbook.server_password }}</span>
+                        {% else %}
+                            <span class="text-slate-500 font-normal italic">Not configured</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Project Directory -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between text-xs text-slate-400 font-bold mb-1.5">
+                        <span class="flex items-center gap-1.5"><i class="fas fa-folder-open text-blue-400"></i> Project Directory</span>
+                        {% if runbook.project_directory %}
+                        <button type="button" onclick="copyText('{{ runbook.project_directory|escapejs }}', 'Project directory copied!')"
+                                class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer" title="Copy">
+                            <i class="far fa-copy"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                    <div class="font-mono text-xs text-slate-200 font-semibold truncate select-all">
+                        {{ runbook.project_directory|default:"<span class='text-slate-500 font-normal italic'>Not configured</span>"|safe }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Virtualenv Activation -->
+            {% if runbook.virtualenv_path %}
+            <div class="mt-3.5 bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+                <div class="flex items-center justify-between text-xs text-slate-400 font-bold mb-1.5">
+                    <span class="flex items-center gap-1.5"><i class="fas fa-cube text-emerald-400"></i> Activate Virtual Environment</span>
+                    <button type="button" onclick="copyText('{{ runbook.virtualenv_path|escapejs }}', 'Virtualenv command copied!')"
+                            class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer" title="Copy">
+                        <i class="far fa-copy"></i>
+                    </button>
+                </div>
+                <div class="font-mono text-xs text-emerald-300 font-semibold truncate select-all">
+                    {{ runbook.virtualenv_path }}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 2. Deployment Runbook Commands -->
+        <div class="ui-card">
+            <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm">
+                        <i class="fas fa-play"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900">Deployment Pipeline Commands</h3>
+                        <p class="text-xs text-slate-500">Step-by-step shell commands for pulling changes and migrating</p>
+                    </div>
+                </div>
+                {% if runbook.deployment_commands %}
+                <button type="button" onclick="copyText('{{ runbook.deployment_commands|escapejs }}', 'Deployment script copied!')"
+                        class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer">
+                    <i class="far fa-copy"></i> Copy Script
+                </button>
+                {% endif %}
+            </div>
+
+            {% if deploy_lines %}
+            <div class="bg-slate-950 rounded-xl border border-slate-800 p-4 font-mono text-xs text-emerald-400 overflow-x-auto">
+                <div class="space-y-1">
+                    {% for line in deploy_lines %}
+                    <div class="flex items-start gap-3 hover:bg-slate-900/60 px-2 py-1 rounded">
+                        <span class="text-slate-600 select-none text-[11px] w-6 text-right">{{ forloop.counter }}</span>
+                        <span class="text-slate-500 select-none">$</span>
+                        <span class="text-slate-200 font-medium select-all flex-1">{{ line }}</span>
+                        <button type="button" onclick="copyText('{{ line|escapejs }}', 'Command copied!')"
+                                class="text-slate-500 hover:text-emerald-400 text-[11px] px-1 opacity-60 hover:opacity-100 transition-opacity cursor-pointer">
+                            <i class="far fa-copy"></i>
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% else %}
+            <div class="text-center py-8 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <i class="fas fa-code text-2xl text-slate-300 mb-1.5 block"></i>
+                <p class="text-xs font-bold text-slate-600">No deployment commands added yet</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Click "Edit Runbook" to add git pull, migration, and build commands</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 3. Service / Daemon Restart Card -->
+        <div class="ui-card">
+            <div class="flex items-center justify-between pb-3.5 mb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold text-sm">
+                        <i class="fas fa-rotate"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900">Daemon & Service Restart Command</h3>
+                        <p class="text-xs text-slate-500">Restart Gunicorn, Daphne, Celery, or systemd services</p>
+                    </div>
+                </div>
+            </div>
+
+            {% if runbook.service_restart_command %}
+            <div class="flex items-center justify-between bg-purple-50/60 border border-purple-200/80 rounded-xl p-3.5">
+                <div class="flex items-center gap-2.5 font-mono text-xs sm:text-sm font-bold text-purple-950 truncate">
+                    <i class="fas fa-terminal text-purple-600"></i>
+                    <span class="select-all">{{ runbook.service_restart_command }}</span>
+                </div>
+                <button type="button" onclick="copyText('{{ runbook.service_restart_command|escapejs }}', 'Restart command copied!')"
+                        class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs shrink-0 flex items-center gap-1.5 cursor-pointer ml-3">
+                    <i class="far fa-copy"></i> Copy
+                </button>
+            </div>
+            {% else %}
+            <div class="text-center py-6 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <p class="text-xs font-medium text-slate-500">No service restart command configured (e.g. sudo systemctl restart vibe9k_oms)</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 4. Environment Variables -->
+        {% if env_lines %}
+        <div class="ui-card">
+            <div class="flex items-center justify-between pb-3.5 mb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm">
+                        <i class="fas fa-sliders"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900">Environment Configuration (.env)</h3>
+                        <p class="text-xs text-slate-500">Key variables and flags required for this project</p>
+                    </div>
+                </div>
+                <button type="button" onclick="copyText('{{ runbook.env_variables|escapejs }}', '.env copied!')"
+                        class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer">
+                    <i class="far fa-copy"></i> Copy .env
+                </button>
+            </div>
+
+            <div class="bg-slate-950 rounded-xl border border-slate-800 p-4 font-mono text-xs text-amber-300 overflow-x-auto space-y-1">
+                {% for eline in env_lines %}
+                <div class="hover:bg-slate-900/60 px-2 py-0.5 rounded select-all">{{ eline }}</div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- RIGHT COLUMN: Domains, Git, Pip & Notes    -->
+    <!-- ========================================== -->
+    <div class="space-y-6">
+
+        <!-- 1. Web Endpoints & URLs -->
+        <div class="ui-card">
+            <h3 class="text-sm font-extrabold text-slate-900 pb-3 mb-3 border-b border-slate-100 flex items-center gap-2">
+                <i class="fas fa-globe text-blue-600"></i> Web Domains & URLs
+            </h3>
+
+            <div class="space-y-3">
+                <!-- Live Domain -->
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Live Application Domain</span>
+                    {% if runbook.live_domain %}
+                    <div class="flex items-center justify-between gap-2">
+                        <a href="{{ runbook.live_domain }}" target="_blank" rel="noopener noreferrer"
+                           class="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline truncate flex items-center gap-1.5">
+                            <i class="fas fa-arrow-up-right-from-square text-[10px]"></i>
+                            <span>{{ runbook.live_domain }}</span>
+                        </a>
+                        <button type="button" onclick="copyText('{{ runbook.live_domain|escapejs }}', 'Live URL copied!')"
+                                class="text-slate-400 hover:text-slate-700 text-xs p-1 cursor-pointer" title="Copy">
+                            <i class="far fa-copy"></i>
+                        </button>
+                    </div>
+                    {% else %}
+                    <span class="text-xs text-slate-400 italic">Not set</span>
+                    {% endif %}
+                </div>
+
+                <!-- Admin URL -->
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Django Admin / CMS URL</span>
+                    {% if runbook.admin_login_url %}
+                    <div class="flex items-center justify-between gap-2">
+                        <a href="{{ runbook.admin_login_url }}" target="_blank" rel="noopener noreferrer"
+                           class="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline truncate flex items-center gap-1.5">
+                            <i class="fas fa-lock text-[10px]"></i>
+                            <span>{{ runbook.admin_login_url }}</span>
+                        </a>
+                        <button type="button" onclick="copyText('{{ runbook.admin_login_url|escapejs }}', 'Admin URL copied!')"
+                                class="text-slate-400 hover:text-slate-700 text-xs p-1 cursor-pointer" title="Copy">
+                            <i class="far fa-copy"></i>
+                        </button>
+                    </div>
+                    {% else %}
+                    <span class="text-xs text-slate-400 italic">Not set</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Git Repository & Access Token -->
+        <div class="ui-card">
+            <h3 class="text-sm font-extrabold text-slate-900 pb-3 mb-3 border-b border-slate-100 flex items-center gap-2">
+                <i class="fab fa-github text-slate-900"></i> Git Repository & Credentials
+            </h3>
+
+            <div class="space-y-3">
+                <!-- Repo URL -->
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Repository URL</span>
+                    {% if runbook.github_repo_url %}
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-mono font-semibold text-slate-800 truncate select-all">{{ runbook.github_repo_url }}</span>
+                        <div class="flex items-center gap-1 shrink-0">
+                            {% if "http" in runbook.github_repo_url %}
+                            <a href="{{ runbook.github_repo_url }}" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:text-blue-600 p-1" title="Open Repo">
+                                <i class="fas fa-external-link-alt text-xs"></i>
+                            </a>
+                            {% endif %}
+                            <button type="button" onclick="copyText('{{ runbook.github_repo_url|escapejs }}', 'Repo URL copied!')"
+                                    class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer" title="Copy">
+                                <i class="far fa-copy text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                    {% else %}
+                    <span class="text-xs text-slate-400 italic">Not set</span>
+                    {% endif %}
+                </div>
+
+                <!-- GitHub Token / PAT -->
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">GitHub Token / PAT</span>
+                        {% if runbook.git_token_or_pat %}
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="toggleGitTokenVisibility()"
+                                    class="text-slate-400 hover:text-slate-700 p-0.5 text-xs cursor-pointer" title="Toggle visibility">
+                                <i id="gitTokenEyeIcon" class="far fa-eye"></i>
+                            </button>
+                            <button type="button" onclick="copyText('{{ runbook.git_token_or_pat|escapejs }}', 'Git Token copied!')"
+                                    class="text-slate-400 hover:text-slate-700 p-0.5 text-xs cursor-pointer" title="Copy">
+                                <i class="far fa-copy"></i>
+                            </button>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="font-mono text-xs text-slate-800 font-semibold truncate">
+                        {% if runbook.git_token_or_pat %}
+                            <span id="maskedGitToken">••••••••••••••••••••</span>
+                            <span id="plainGitToken" class="hidden text-indigo-700 select-all">{{ runbook.git_token_or_pat }}</span>
+                        {% else %}
+                            <span class="text-slate-400 italic font-normal">Not configured</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Pip Requirements / Dependencies -->
+        <div class="ui-card">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <i class="fab fa-python text-amber-500"></i> Pip Dependencies ({{ pip_items|length }})
+                </h3>
+                {% if pip_items %}
+                <button type="button" onclick="copyPipInstallCommand()"
+                        class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer">
+                    <i class="far fa-copy"></i> Copy install cmd
+                </button>
+                {% endif %}
+            </div>
+
+            {% if pip_items %}
+            <div class="flex flex-wrap gap-1.5" id="pipChipsContainer">
+                {% for item in pip_items %}
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-200/80 rounded-lg text-xs font-mono font-semibold">
+                    <i class="fas fa-box text-amber-500 text-[10px]"></i>
+                    {{ item }}
+                </span>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-xs text-slate-400 italic">No pip dependencies configured</p>
+            {% endif %}
+        </div>
+
+        <!-- 4. Architecture & Notes -->
+        {% if runbook.notes %}
+        <div class="ui-card">
+            <h3 class="text-sm font-extrabold text-slate-900 pb-3 mb-3 border-b border-slate-100 flex items-center gap-2">
+                <i class="fas fa-note-sticky text-amber-500"></i> Runbook Notes
+            </h3>
+            <div class="text-xs text-slate-700 leading-relaxed whitespace-pre-line bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                {{ runbook.notes }}
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+</div>
+
+<!-- Client-side Interactive Helpers -->
+<script>
+function copyText(text, message) {
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+        showCopyToast(message || "Copied to clipboard!");
+    }).catch(err => {
+        console.error("Clipboard copy failed:", err);
+    });
+}
+
+function showCopyToast(msg) {
+    const toast = document.getElementById('copyToast');
+    const toastMsg = document.getElementById('copyToastMsg');
+    if (!toast || !toastMsg) return;
+
+    toastMsg.textContent = msg;
+    toast.classList.remove('translate-y-20', 'opacity-0');
+    toast.classList.add('translate-y-0', 'opacity-100');
+
+    setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+    }, 2200);
+}
+
+function toggleServerPasswordVisibility() {
+    const masked = document.getElementById('maskedServerPwd');
+    const plain = document.getElementById('plainServerPwd');
+    const icon = document.getElementById('serverPwdEyeIcon');
+    if (!masked || !plain) return;
+
+    if (plain.classList.contains('hidden')) {
+        plain.classList.remove('hidden');
+        masked.classList.add('hidden');
+        if (icon) {
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        }
+    } else {
+        plain.classList.add('hidden');
+        masked.classList.remove('hidden');
+        if (icon) {
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+}
+
+function toggleGitTokenVisibility() {
+    const masked = document.getElementById('maskedGitToken');
+    const plain = document.getElementById('plainGitToken');
+    const icon = document.getElementById('gitTokenEyeIcon');
+    if (!masked || !plain) return;
+
+    if (plain.classList.contains('hidden')) {
+        plain.classList.remove('hidden');
+        masked.classList.add('hidden');
+        if (icon) {
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        }
+    } else {
+        plain.classList.add('hidden');
+        masked.classList.remove('hidden');
+        if (icon) {
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+}
+
+function copyPipInstallCommand() {
+    const chips = document.querySelectorAll('#pipChipsContainer span');
+    const pkgs = [];
+    chips.forEach(c => pkgs.push(c.textContent.trim()));
+    if (pkgs.length > 0) {
+        const cmd = "pip install " + pkgs.join(" ");
+        copyText(cmd, "Copied: " + cmd);
+    }
+}
+</script>
+
+{% endblock %}

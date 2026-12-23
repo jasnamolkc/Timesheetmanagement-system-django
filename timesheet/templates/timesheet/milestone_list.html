@@ -32,14 +32,46 @@
         </p>
     </div>
 
-    <div class="flex items-center gap-2.5">
-        <a href="{% url 'project_tracker' project.id %}"
-           class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs shadow-xs transition-colors flex items-center gap-1.5">
-            <i class="fas fa-route text-emerald-600"></i> Amazon Tracker
+    <div class="flex items-center gap-2 flex-wrap">
+        {% if tab_perms.tracker %}
+        <a href="{% url 'project_tracker' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-route text-blue-600"></i> Tracker
+        </a>
+        {% endif %}
+        {% if tab_perms.servers %}
+        <a href="{% url 'project_servers' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-server text-indigo-600"></i> Servers ({{ project.active_servers_count }})
+        </a>
+        {% endif %}
+        <span class="bg-emerald-600 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs flex items-center gap-1.5">
+            <i class="fas fa-flag-checkered"></i> Milestones
+        </span>
+        {% if tab_perms.documents %}
+        <a href="{% url 'project_documents' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-file-alt text-amber-600"></i> Docs
+        </a>
+        {% endif %}
+        {% if tab_perms.devops %}
+        <a href="{% url 'project_devops' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-terminal text-indigo-600"></i> DevOps
+        </a>
+        {% endif %}
+        {% if tab_perms.bugs %}
+        <a href="{% url 'project_bugs' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-bug text-rose-600"></i> Bugs ({{ project.open_bugs_count }})
+        </a>
+        {% endif %}
+        {% if is_admin %}
+        <a href="{% url 'project_tab_permissions' project.id %}" class="bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-shield-halved text-indigo-600"></i> Permissions
         </a>
         <a href="{% url 'project_edit' project.id %}" onclick="openModal(this.href); return false;"
-           class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5">
+           class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5">
             <i class="fas fa-plus"></i> Add Milestone
+        </a>
+        {% endif %}
+        <a href="{% url 'project_list' %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors">
+            ← Projects
         </a>
     </div>
 </div>
@@ -138,7 +170,7 @@
     </a>
     <a href="{% url 'project_tracker' project.id %}"
        class="inline-flex items-center px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs transition-colors">
-        <i class="fas fa-route mr-2 text-blue-600"></i> Open Amazon Stepper
+        <i class="fas fa-chart-line mr-2 text-blue-600"></i> Open Project Tracker
     </a>
 </div>
 

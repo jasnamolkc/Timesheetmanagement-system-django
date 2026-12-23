@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}Bug Tracker{% endblock %}
+
+{% block content %}
+
+<!-- Header Banner -->
+<div class="ui-card mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+        <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
+                <i class="fas fa-bug text-rose-600"></i> uBugTrack Module
+            </span>
+            {% if is_tester %}
+            <span class="text-xs font-bold bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-lg border border-amber-200">
+                <i class="fas fa-vial"></i> QA Tester
+            </span>
+            {% endif %}
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            Bug Tracker
+        </h2>
+        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Report bugs, attach screenshots, assign employees, and track fixes through verification</p>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="openModal('{% url 'bug_create' %}')"
+                class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-xs hover:shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+            <i class="fas fa-plus"></i> Report Bug
+        </button>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+    <a href="{% url 'bug_list' %}" class="metric-card hover:border-slate-300">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Bugs</span>
+        <div class="flex items-baseline justify-between mt-1.5">
+            <h3 class="text-2xl font-black text-slate-900">{{ stats.total }}</h3>
+            <i class="fas fa-layer-group text-slate-300 text-sm"></i>
+        </div>
+    </a>
+    <a href="?tab=open" class="metric-card hover:border-amber-300">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Open / Reopened</span>
+        <div class="flex items-baseline justify-between mt-1.5">
+            <h3 class="text-2xl font-black text-amber-600">{{ stats.open }}</h3>
+            <i class="fas fa-folder-open text-amber-300 text-sm"></i>
+        </div>
+    </a>
+    <a href="?status=IN_PROGRESS" class="metric-card hover:border-blue-300">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">In Progress</span>
+        <div class="flex items-baseline justify-between mt-1.5">
+            <h3 class="text-2xl font-black text-blue-600">{{ stats.in_progress }}</h3>
+            <i class="fas fa-spinner text-blue-300 text-sm"></i>
+        </div>
+    </a>
+    <a href="?tab=retest" class="metric-card hover:border-purple-300">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-purple-600">Ready for Retest</span>
+        <div class="flex items-baseline justify-between mt-1.5">
+            <h3 class="text-2xl font-black text-purple-600">{{ stats.fixed }}</h3>
+            <i class="fas fa-vial-circle-check text-purple-300 text-sm"></i>
+        </div>
+    </a>
+    <a href="?tab=critical" class="metric-card hover:border-rose-300">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600">Critical / High</span>
+        <div class="flex items-baseline justify-between mt-1.5">
+            <h3 class="text-2xl font-black text-rose-600">{{ stats.critical }}</h3>
+            <i class="fas fa-triangle-exclamation text-rose-300 text-sm"></i>
+        </div>
+    </a>
+    <a href="?status=CLOSED" class="metric-card hover:border-emerald-300">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Closed</span>
+        <div class="flex items-baseline justify-between mt-1.5">
+            <h3 class="text-2xl font-black text-emerald-600">{{ stats.closed }}</h3>
+            <i class="fas fa-circle-check text-emerald-300 text-sm"></i>
+        </div>
+    </a>
+</div>
+
+<!-- Quick Tabs & Filter Bar -->
+<div class="ui-card mb-6">
+    <!-- Quick View Tabs -->
+    <div class="flex items-center gap-2 flex-wrap mb-4 pb-3 border-b border-slate-100">
+        <a href="?tab=all" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors {% if filters.tab == 'all' or not filters.tab %}bg-slate-900 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            All Bugs
+        </a>
+        <a href="?tab=assigned_to_me" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors {% if filters.tab == 'assigned_to_me' %}bg-rose-600 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            <i class="fas fa-user-check mr-1"></i> Assigned to Me
+        </a>
+        <a href="?tab=reported_by_me" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors {% if filters.tab == 'reported_by_me' %}bg-indigo-600 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            <i class="fas fa-bullhorn mr-1"></i> Reported by Me
+        </a>
+        <a href="?tab=retest" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors {% if filters.tab == 'retest' %}bg-purple-600 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            <i class="fas fa-rotate-right mr-1"></i> Retest Queue ({{ stats.fixed }})
+        </a>
+        <a href="?tab=critical" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors {% if filters.tab == 'critical' %}bg-amber-600 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            <i class="fas fa-fire mr-1"></i> Critical / High
+        </a>
+    </div>
+
+    <form method="get" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <input type="hidden" name="tab" value="{{ filters.tab|default:'all' }}">
+        <div class="lg:col-span-2">
+            <input type="text" name="q" value="{{ filters.q }}" placeholder="Search bug key, title, module, project..."
+                   class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:bg-white focus:ring-2 focus:ring-rose-500">
+        </div>
+        <div>
+            <select name="project" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:ring-2 focus:ring-rose-500">
+                <option value="">All Projects</option>
+                {% for p in projects %}
+                <option value="{{ p.id }}" {% if filters.project == p.id|stringformat:'s' %}selected{% endif %}>{{ p.project_code }} - {{ p.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <select name="status" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:ring-2 focus:ring-rose-500">
+                <option value="">All Statuses</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if filters.status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <select name="severity" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:ring-2 focus:ring-rose-500">
+                <option value="">All Severities</option>
+                {% for val, label in severity_choices %}
+                <option value="{{ val }}" {% if filters.severity == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="flex items-center gap-2">
+            <select name="assigned_to" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:bg-white focus:ring-2 focus:ring-rose-500">
+                <option value="">All Assignees</option>
+                <option value="unassigned" {% if filters.assigned_to == 'unassigned' %}selected{% endif %}>Unassigned</option>
+                {% for emp in employees %}
+                <option value="{{ emp.id }}" {% if filters.assigned_to == emp.id|stringformat:'s' %}selected{% endif %}>{{ emp.user.get_full_name|default:emp.user.username }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer">
+                <i class="fas fa-filter"></i>
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Bugs Table -->
+<div class="ui-card overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] font-bold border-b border-slate-200">
+                <tr>
+                    <th class="py-3 px-4">Bug Key</th>
+                    <th class="py-3 px-4">Title & Module</th>
+                    <th class="py-3 px-3">Project</th>
+                    <th class="py-3 px-3 text-center">Severity</th>
+                    <th class="py-3 px-3 text-center">Priority</th>
+                    <th class="py-3 px-3">Status</th>
+                    <th class="py-3 px-3">Assigned To</th>
+                    <th class="py-3 px-3">Reported By</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-slate-700">
+                {% for bug in bugs %}
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <a href="{% url 'bug_detail' bug.pk %}" class="font-mono font-bold text-rose-700 hover:text-rose-900 bg-rose-50 px-2 py-1 rounded-lg border border-rose-200/80 inline-flex items-center gap-1">
+                            <i class="fas fa-bug text-[10px]"></i> {{ bug.bug_key }}
+                        </a>
+                    </td>
+                    <td class="py-3.5 px-4 min-w-[220px]">
+                        <a href="{% url 'bug_detail' bug.pk %}" class="font-extrabold text-slate-900 hover:text-rose-600 block">
+                            {{ bug.title }}
+                        </a>
+                        <div class="flex items-center gap-2 mt-1 flex-wrap text-[10px] text-slate-400">
+                            <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-semibold">{{ bug.get_bug_type_display }}</span>
+                            <span>{{ bug.get_environment_display }}</span>
+                            {% if bug.module_or_page %}<span>• {{ bug.module_or_page|truncatechars:28 }}</span>{% endif %}
+                            {% if bug.attachments.count %}
+                            <span class="text-blue-600 font-bold"><i class="fas fa-paperclip"></i> {{ bug.attachments.count }}</span>
+                            {% endif %}
+                            {% if bug.comments.count %}
+                            <span class="text-slate-500 font-bold"><i class="fas fa-comment"></i> {{ bug.comments.count }}</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                        <a href="{% url 'project_bugs' bug.project.pk %}" class="font-mono font-bold text-slate-700 hover:text-blue-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                            {{ bug.project.project_code }}
+                        </a>
+                    </td>
+                    <td class="py-3.5 px-3 text-center whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase
+                            {% if bug.severity == 'CRITICAL' %}bg-rose-100 text-rose-800 border border-rose-300
+                            {% elif bug.severity == 'HIGH' %}bg-orange-100 text-orange-800 border border-orange-300
+                            {% elif bug.severity == 'MEDIUM' %}bg-amber-50 text-amber-700 border border-amber-200
+                            {% else %}bg-slate-100 text-slate-600 border border-slate-200{% endif %}">
+                            {{ bug.get_severity_display }}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-3 text-center whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold
+                            {% if bug.priority == 'URGENT' %}text-rose-700 font-extrabold
+                            {% elif bug.priority == 'HIGH' %}text-orange-600 font-bold
+                            {% elif bug.priority == 'MEDIUM' %}text-amber-600
+                            {% else %}text-slate-500{% endif %}">
+                            {{ bug.get_priority_display }}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                        <form method="post" action="{% url 'bug_quick_update' bug.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <select name="status" onchange="this.form.submit()"
+                                    class="text-[11px] font-bold rounded-lg px-2 py-1 border cursor-pointer
+                                    {% if bug.status == 'CLOSED' %}bg-emerald-50 text-emerald-700 border-emerald-200
+                                    {% elif bug.status == 'FIXED' %}bg-purple-50 text-purple-700 border-purple-200
+                                    {% elif bug.status == 'IN_PROGRESS' %}bg-blue-50 text-blue-700 border-blue-200
+                                    {% elif bug.status == 'REOPENED' %}bg-rose-50 text-rose-700 border-rose-200
+                                    {% elif bug.status == 'WONT_FIX' %}bg-slate-100 text-slate-500 border-slate-200
+                                    {% else %}bg-amber-50 text-amber-700 border-amber-200{% endif %}">
+                                {% for val, label in status_choices %}
+                                <option value="{{ val }}" {% if bug.status == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                        <form method="post" action="{% url 'bug_quick_update' bug.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <select name="assigned_to" onchange="this.form.submit()"
+                                    class="text-[11px] font-medium bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-700 max-w-[150px] cursor-pointer">
+                                <option value="">Unassigned</option>
+                                {% for emp in employees %}
+                                <option value="{{ emp.id }}" {% if bug.assigned_to_id == emp.id %}selected{% endif %}>
+                                    {{ emp.user.get_full_name|default:emp.user.username }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap text-slate-500">
+                        <div class="font-semibold text-slate-700">{{ bug.reported_by.get_full_name|default:bug.reported_by.username|default:"—" }}</div>
+                        <div class="text-[10px] text-slate-400">{{ bug.created_at|date:"d M Y" }}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1">
+                            <a href="{% url 'bug_detail' bug.pk %}" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <button type="button" onclick="openModal('{% url 'bug_edit' bug.pk %}')" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer" title="Edit Bug">
+                                <i class="fas fa-pen-to-square"></i>
+                            </button>
+                            {% if is_admin or bug.reported_by_id == request.user.id %}
+                            <a href="{% url 'bug_delete' bug.pk %}" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Delete Bug">
+                                <i class="fas fa-trash"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" class="py-16 text-center text-slate-400">
+                        <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-rose-50 text-rose-400 flex items-center justify-center text-2xl">
+                            <i class="fas fa-bug-slash"></i>
+                        </div>
+                        <p class="font-bold text-slate-600 text-sm">No bugs found</p>
+                        <p class="text-xs text-slate-400 mt-1 mb-4">Report a new bug or adjust your filters.</p>
+                        <button type="button" onclick="openModal('{% url 'bug_create' %}')"
+                                class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2 rounded-xl text-xs cursor-pointer">
+                            <i class="fas fa-plus mr-1"></i> Report First Bug
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

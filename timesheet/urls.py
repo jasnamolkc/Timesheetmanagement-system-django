@@ -21,6 +21,10 @@ urlpatterns = [
     path("projects/<int:pk>/update-stage/", views.project_update_stage, name="project_update_stage"),
     path("projects/<int:pk>/servers/", views.project_servers, name="project_servers"),
     path("projects/<int:project_id>/servers/create/", views.server_create, name="project_server_create"),
+    path("projects/<int:pk>/devops/", views.project_devops, name="project_devops"),
+    path("projects/<int:pk>/devops/edit/", views.project_devops_edit, name="project_devops_edit"),
+    path("projects/<int:pk>/permissions/", views.project_tab_permissions, name="project_tab_permissions"),
+    path("projects/<int:pk>/permissions/<int:employee_id>/toggle/", views.project_tab_permissions_toggle, name="project_tab_permissions_toggle"),
 
     # Server Credentials
     path("credentials/", views.server_credentials_list, name="server_credentials_list"),
@@ -94,5 +98,16 @@ urlpatterns = [
     path('poster/video/<int:pk>/', views.poster_video_detail, name='poster_video_detail'),
 
     path("timesheet/day-details/",views.timesheet_day_details,name="timesheet_day_details"),
-    
+
+    # Bug Tracker (uBugTrack)
+    path("bugs/", views.bug_list, name="bug_list"),
+    path("bugs/create/", views.bug_create, name="bug_create"),
+    path("bugs/<int:pk>/", views.bug_detail, name="bug_detail"),
+    path("bugs/<int:pk>/edit/", views.bug_edit, name="bug_edit"),
+    path("bugs/<int:pk>/delete/", views.bug_delete, name="bug_delete"),
+    path("bugs/<int:pk>/quick-update/", views.bug_quick_update, name="bug_quick_update"),
+    path("bugs/<int:pk>/comment/", views.bug_add_comment, name="bug_add_comment"),
+    path("bugs/attachment/<int:pk>/delete/", views.bug_delete_attachment, name="bug_delete_attachment"),
+    path("projects/<int:pk>/bugs/", views.project_bugs, name="project_bugs"),
+    path("projects/<int:project_id>/bugs/create/", views.bug_create, name="project_bug_create"),
 ]

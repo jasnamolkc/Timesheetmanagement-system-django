@@ -127,13 +127,17 @@ def generate_all_posters(poster):
 #     final.write_videofile(output_path, fps=24)
 
 #     return output_path
-import cv2
 from django.core.files.base import ContentFile
 from io import BytesIO
 from PIL import Image
 
 def generate_video_thumbnail(poster):
     if not poster.content_video:
+        return
+
+    try:
+        import cv2
+    except ImportError:
         return
 
     video_path = poster.content_video.path
@@ -156,9 +160,14 @@ def generate_video_thumbnail(poster):
             ContentFile(buffer.getvalue()),
             save=False
         )
-import cv2
-import numpy as np
-from PIL import Image
+
+try:
+    import cv2
+    import numpy as np
+except ImportError:
+    cv2 = None
+    np = None
+
 import os
 from django.conf import settings
 
@@ -176,6 +185,9 @@ def overlay_logo(frame, logo_np, x, y):
 
 
 def generate_video_with_logo(poster, width, height, filename):
+    if not cv2 or not np:
+        return None
+
     video_path = poster.content_video.path
     logo_path = poster.logo.path
 

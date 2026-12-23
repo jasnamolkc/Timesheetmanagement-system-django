@@ -7,6 +7,7 @@ class Employee(models.Model):
     ROLE_CHOICES = (
         ('ADMIN', 'Admin'),
         ('MANAGER', 'Manager'),
+        ('TESTER', 'Tester'),
         ('EMPLOYEE', 'Employee'),
     )
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='employee')
@@ -52,6 +53,8 @@ class Employee(models.Model):
             prefix = 'ADM'
         elif self.role == 'MANAGER':
             prefix = 'MGR'
+        elif self.role == 'TESTER':
+            prefix = 'TST'
         else:
             prefix = 'EMP'
 
@@ -215,12 +218,66 @@ class Project(models.Model):
         return self.server_credentials.filter(is_active=True).count()
 
     @property
+    def open_bugs_count(self):
+        return self.bugs.exclude(status__in=['CLOSED', 'WONT_FIX']).count()
+
+    @property
     def pending_requests_count(self):
         return self.allocation_requests.filter(status='PENDING').count()
 
     @property
     def pending_allocation_requests(self):
         return self.allocation_requests.filter(status='PENDING').select_related('employee__user')
+
+    def user_can_view_tab(self, user, tab_name):
+        """
+        Check whether the given user has permission to view the specified tab on this project.
+        tab_name in: 'tracker', 'servers', 'milestones', 'documents', 'devops'
+        """
+        if not user or not user.is_authenticated:
+            return False
+
+        # Superuser and Admin/Manager roles always have full access
+        emp = getattr(user, 'employee', None)
+        if user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER']):
+            return True
+
+        if not emp:
+            return False
+
+        # 1. If explicit tab permission exists for this employee, it takes precedence!
+        perm = self.tab_permissions.filter(employee=emp).first()
+        if perm:
+            attr = f"can_view_{tab_name}"
+            return getattr(perm, attr, False)
+
+        # 2. If no explicit permission is saved yet, check if employee is allocated to this project
+        is_allocated = self.allocations.filter(employee=emp).exists()
+        if not is_allocated:
+            return False
+
+        # Default permissions for allocated employees without explicit custom records:
+        # standard work tabs are accessible; sensitive tabs (servers, devops) require explicit grant
+        if tab_name in ['tracker', 'milestones', 'documents', 'bugs']:
+            return True
+        return False
+
+    def get_user_tab_permissions(self, user):
+        """
+        Return a dict with boolean flags for each tab for template rendering.
+        """
+        return {
+            'tracker': self.user_can_view_tab(user, 'tracker'),
+            'servers': self.user_can_view_tab(user, 'servers'),
+            'milestones': self.user_can_view_tab(user, 'milestones'),
+            'documents': self.user_can_view_tab(user, 'documents'),
+            'devops': self.user_can_view_tab(user, 'devops'),
+            'bugs': self.user_can_view_tab(user, 'bugs'),
+        }
+
+    @property
+    def has_devops_runbook(self):
+        return hasattr(self, 'devops_runbook') and self.devops_runbook is not None
 
 class ProjectAllocation(models.Model):
 
@@ -683,3 +740,254 @@ class ProjectServerCredential(models.Model):
 
     def __str__(self):
         return f"{self.project.project_code} - {self.name} ({self.get_environment_display()})"
+
+
+class ProjectTabPermission(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='tab_permissions')
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='tab_permissions')
+
+    can_view_tracker = models.BooleanField(default=True, verbose_name="Tracker Access")
+    can_view_servers = models.BooleanField(default=False, verbose_name="Servers Access")
+    can_view_milestones = models.BooleanField(default=True, verbose_name="Milestones Access")
+    can_view_documents = models.BooleanField(default=True, verbose_name="Documents Access")
+    can_view_devops = models.BooleanField(default=False, verbose_name="DevOps Runbook Access")
+    can_view_bugs = models.BooleanField(default=True, verbose_name="Bugs Access")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('project', 'employee')
+        ordering = ['employee__user__first_name', 'employee__employee_code']
+
+    def __str__(self):
+        return f"{self.project.project_code} - {self.employee.user.username} Permissions"
+
+
+class ProjectDevOpsRunbook(models.Model):
+    project = models.OneToOneField(Project, on_delete=models.CASCADE, related_name='devops_runbook')
+
+    # Server & SSH Access
+    ssh_command = models.CharField(max_length=255, blank=True, null=True, help_text="e.g. ssh root@82.29.160.180")
+    server_password = models.CharField(max_length=255, blank=True, null=True, help_text="Server root or user password")
+    project_directory = models.CharField(max_length=255, blank=True, null=True, help_text="e.g. /home/ubuntu/crm/crm-backend")
+    virtualenv_path = models.CharField(max_length=255, blank=True, null=True, help_text="e.g. source /home/ubuntu/crm/crm-backend/env/bin/activate")
+
+    # Web & Domains
+    live_domain = models.CharField(max_length=255, blank=True, null=True, help_text="e.g. https://carbon-crm-test.carbongurukulam.in")
+    admin_login_url = models.CharField(max_length=255, blank=True, null=True, help_text="e.g. https://carbon-crm-test.carbongurukulam.in/admin/")
+
+    # Git & Repository
+    github_repo_url = models.CharField(max_length=255, blank=True, null=True, help_text="e.g. https://github.com/org/repo.git")
+    git_token_or_pat = models.CharField(max_length=255, blank=True, null=True, help_text="GitHub PAT or token: ghp_...")
+
+    # Runbook Commands & Daemon
+    deployment_commands = models.TextField(blank=True, null=True, help_text="Deployment script commands (git pull, migrate, collectstatic, etc.)")
+    service_restart_command = models.CharField(max_length=255, blank=True, null=True, help_text="e.g. sudo systemctl restart vibe9k_oms")
+    pip_requirements = models.TextField(blank=True, null=True, help_text="List of pip dependencies (e.g. celery, daphne, django-cors-headers)")
+    env_variables = models.TextField(blank=True, null=True, help_text="Key environment variables or .env snippet")
+    notes = models.TextField(blank=True, null=True, help_text="Architecture notes, ports, cron jobs, etc.")
+
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='updated_devops_runbooks')
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"DevOps Runbook: {self.project.project_code} - {self.project.name}"
+
+
+class Bug(models.Model):
+    """
+    Bug tracking model inspired by uBugTrack.
+    Testers (and team members) log bugs, attach screenshots/evidence,
+    and assign them to employees to fix and verify.
+    """
+    BUG_TYPE_CHOICES = (
+        ('BUG', 'Functional Bug'),
+        ('UI', 'UI / UX Issue'),
+        ('PERFORMANCE', 'Performance'),
+        ('SECURITY', 'Security'),
+        ('CRASH', 'Crash / Blocker'),
+        ('ENHANCEMENT', 'Enhancement'),
+    )
+    SEVERITY_CHOICES = (
+        ('LOW', 'Low'),
+        ('MEDIUM', 'Medium'),
+        ('HIGH', 'High'),
+        ('CRITICAL', 'Critical'),
+    )
+    PRIORITY_CHOICES = (
+        ('LOW', 'Low'),
+        ('MEDIUM', 'Medium'),
+        ('HIGH', 'High'),
+        ('URGENT', 'Urgent'),
+    )
+    STATUS_CHOICES = (
+        ('OPEN', 'Open'),
+        ('ASSIGNED', 'Assigned'),
+        ('IN_PROGRESS', 'In Progress'),
+        ('FIXED', 'Fixed / Ready for Retest'),
+        ('REOPENED', 'Reopened'),
+        ('CLOSED', 'Closed / Verified'),
+        ('WONT_FIX', "Won't Fix / Duplicate"),
+    )
+    ENVIRONMENT_CHOICES = (
+        ('TESTING', 'Testing / QA'),
+        ('STAGING', 'Staging'),
+        ('DEVELOPMENT', 'Development'),
+        ('UAT', 'UAT'),
+        ('PRODUCTION', 'Production'),
+    )
+
+    bug_key = models.CharField(max_length=40, unique=True, editable=False)
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='bugs')
+    milestone = models.ForeignKey(
+        Milestone,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='bugs'
+    )
+    task = models.ForeignKey(
+        Task,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='bugs'
+    )
+
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    steps_to_reproduce = models.TextField(blank=True, help_text="Numbered steps to reproduce this issue")
+    expected_result = models.TextField(blank=True)
+    actual_result = models.TextField(blank=True)
+    module_or_page = models.CharField(
+        max_length=200,
+        blank=True,
+        help_text="Affected module, screen, API endpoint, or URL"
+    )
+
+    bug_type = models.CharField(max_length=20, choices=BUG_TYPE_CHOICES, default='BUG')
+    severity = models.CharField(max_length=15, choices=SEVERITY_CHOICES, default='MEDIUM')
+    priority = models.CharField(max_length=15, choices=PRIORITY_CHOICES, default='MEDIUM')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='OPEN')
+    environment = models.CharField(max_length=20, choices=ENVIRONMENT_CHOICES, default='TESTING')
+
+    reported_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reported_bugs'
+    )
+    assigned_to = models.ForeignKey(
+        Employee,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_bugs'
+    )
+    due_date = models.DateField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def generate_bug_key(self):
+        prefix = f"{self.project.project_code}-BUG-" if self.project_id else "BUG-"
+        last_bug = Bug.objects.filter(bug_key__startswith=prefix).order_by('-id').first()
+        if last_bug:
+            try:
+                last_num = int(last_bug.bug_key.split('-')[-1])
+                new_num = last_num + 1
+            except (ValueError, IndexError):
+                new_num = Bug.objects.filter(project_id=self.project_id).count() + 1
+        else:
+            new_num = 1
+        return f"{prefix}{new_num:03d}"
+
+    def clean(self):
+        if self.milestone and self.project_id and self.milestone.project_id != self.project_id:
+            raise ValidationError("Selected milestone does not belong to this project.")
+        if self.task and self.project_id and self.task.project_id != self.project_id:
+            raise ValidationError("Selected task does not belong to this project.")
+
+    def save(self, *args, **kwargs):
+        if not self.bug_key:
+            key = self.generate_bug_key()
+            while Bug.objects.filter(bug_key=key).exists():
+                parts = key.rsplit('-', 1)
+                next_num = int(parts[1]) + 1
+                key = f"{parts[0]}-{next_num:03d}"
+            self.bug_key = key
+
+        # Auto-advance OPEN -> ASSIGNED if assigned_to is set on creation/update
+        if self.assigned_to_id and self.status == 'OPEN':
+            self.status = 'ASSIGNED'
+
+        if self.status in ['FIXED', 'CLOSED', 'WONT_FIX'] and not self.resolved_at:
+            self.resolved_at = timezone.now()
+        elif self.status in ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'REOPENED']:
+            self.resolved_at = None
+
+        super().save(*args, **kwargs)
+
+    @property
+    def is_overdue(self):
+        if not self.due_date:
+            return False
+        if self.status in ['CLOSED', 'WONT_FIX', 'FIXED']:
+            return False
+        return self.due_date < timezone.now().date()
+
+    def __str__(self):
+        return f"{self.bug_key}: {self.title}"
+
+
+class BugAttachment(models.Model):
+    bug = models.ForeignKey(Bug, on_delete=models.CASCADE, related_name='attachments')
+    file = models.FileField(upload_to='bug_attachments/')
+    caption = models.CharField(max_length=255, blank=True)
+    uploaded_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='uploaded_bug_attachments'
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-uploaded_at']
+
+    @property
+    def is_image(self):
+        if not self.file or not self.file.name:
+            return False
+        lower = self.file.name.lower()
+        return lower.endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'))
+
+    def __str__(self):
+        return f"Attachment for {self.bug.bug_key}"
+
+
+class BugComment(models.Model):
+    bug = models.ForeignKey(Bug, on_delete=models.CASCADE, related_name='comments')
+    author = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='bug_comments'
+    )
+    comment = models.TextField()
+    is_status_change = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f"Comment on {self.bug.bug_key} by {self.author}"

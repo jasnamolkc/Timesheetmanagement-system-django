@@ -97,7 +97,7 @@
         </div>
         <div class="pt-2 border-t border-slate-100">
             <p class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-                <i class="fas fa-truck-fast text-purple-500"></i> Amazon pipeline stages active
+                <i class="fas fa-diagram-project text-purple-500"></i> Active lifecycle stages
             </p>
         </div>
     </div>
@@ -224,17 +224,17 @@
 </div>
 
 <!-- ======================================================== -->
-<!-- ACTIVE PROJECTS & AMAZON TRACKING OVERVIEW -->
+<!-- ACTIVE PROJECTS & LIFECYCLE PIPELINE OVERVIEW -->
 <!-- ======================================================== -->
 <div class="ui-card mb-6">
     <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
         <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center font-bold text-base shadow-xs">
-                <i class="fas fa-route"></i>
+                <i class="fas fa-diagram-project"></i>
             </div>
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Active Projects Pipeline</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Amazon-style 5-stage lifecycle and estimated completion</p>
+                <p class="text-xs text-slate-500 mt-0.5">5-stage software lifecycle and estimated completion</p>
             </div>
         </div>
         <a href="{% url 'project_list' %}" class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
@@ -267,7 +267,7 @@
                 <div class="bg-white border border-slate-200/80 rounded-xl p-2.5 mb-3">
                     <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 mb-1.5">
                         <span class="flex items-center gap-1 text-slate-700">
-                            <i class="fas fa-truck-fast text-emerald-600"></i> Amazon Pipeline
+                            <i class="fas fa-code-branch text-blue-600"></i> Project Pipeline
                         </span>
                         <span>{{ proj.total_logged_hours|floatformat:1 }}/{{ proj.total_estimated_hours|floatformat:1 }} hrs</span>
                     </div>
@@ -291,7 +291,7 @@
             <div class="mt-4 pt-3 border-t border-slate-200/70 flex items-center justify-between">
                 <a href="{% url 'project_tracker' proj.id %}"
                    class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
-                    <i class="fas fa-route"></i> Stepper View
+                    <i class="fas fa-chart-line"></i> View Tracker
                 </a>
                 <a href="{% url 'project_servers' proj.id %}"
                    class="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1 shadow-2xs">

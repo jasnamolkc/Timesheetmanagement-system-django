@@ -51,19 +51,68 @@
 
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
     {% for project in projects %}
-    <div class="server-card group relative">
+    <div class="server-card group flex flex-col justify-between hover:border-blue-300 hover:shadow-md transition-all">
         <div>
-            <!-- Admin Red Notification Badge if pending allocation requests exist -->
+            <!-- Top Bar: Status Badge + Project Code & Admin Actions -->
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg border
+                    {% if project.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border-emerald-200
+                    {% elif project.status == 'DEPLOYMENT' %}bg-purple-50 text-purple-700 border-purple-200
+                    {% elif project.status == 'TESTING' %}bg-amber-50 text-amber-700 border-amber-200
+                    {% elif project.status == 'DEVELOPMENT' %}bg-blue-50 text-blue-700 border-blue-200
+                    {% else %}bg-slate-100 text-slate-700 border-slate-200{% endif %}">
+                    <span class="w-1.5 h-1.5 rounded-full
+                        {% if project.status == 'COMPLETED' %}bg-emerald-500
+                        {% elif project.status == 'DEPLOYMENT' %}bg-purple-500
+                        {% elif project.status == 'TESTING' %}bg-amber-500
+                        {% elif project.status == 'DEVELOPMENT' %}bg-blue-500
+                        {% else %}bg-slate-400{% endif %}"></span>
+                    Stage {{ project.stage_step }}/5 • {{ project.get_status_display }}
+                </span>
+
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] text-slate-500 font-mono bg-slate-50 px-2 py-0.5 rounded border border-slate-200 font-bold">
+                        {{ project.project_code }}
+                    </span>
+
+                    {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
+                    <div class="flex items-center gap-0.5 pl-1.5 border-l border-slate-200">
+                        <a href="{% url 'project_tab_permissions' project.pk %}" title="Tab View Permissions"
+                           class="p-1 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors">
+                            <i class="fas fa-shield-halved text-xs"></i>
+                        </a>
+                        <a href="{% url 'allocate_employee' project.pk %}" onclick="openModal(this.href); return false;" title="Allocate Team"
+                           class="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded transition-colors">
+                            <i class="fas fa-user-plus text-xs"></i>
+                        </a>
+                        <a href="{% url 'project_edit' project.pk %}" onclick="openModal(this.href); return false;" title="Edit Project" 
+                           class="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors">
+                            <i class="fas fa-edit text-xs"></i>
+                        </a>
+                        <form id="archive-form-{{ project.pk }}" action="{% url 'project_archive' project.pk %}" method="post" class="inline">
+                            {% csrf_token %}
+                            <button type="button" title="{% if project.is_archived %}Unarchive{% else %}Archive{% endif %} Project"
+                                onclick="openArchiveModal('{{ project.pk }}', '{{ project.name }}', '{{ project.is_archived }}')"
+                                class="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors cursor-pointer">
+                                <i class="fas {% if project.is_archived %}fa-box-open{% else %}fa-archive{% endif %} text-xs"></i>
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Pending Requests Banner (Admins/Managers) -->
             {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
             {% if project.pending_requests_count > 0 %}
             <div class="mb-3">
                 <button type="button" onclick="openModal('{% url 'project_allocation_requests' project.pk %}'); return false;"
-                        class="w-full flex items-center justify-between px-3 py-1.5 bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm transition-all cursor-pointer ring-2 ring-rose-200 animate-pulse">
+                        class="w-full flex items-center justify-between px-3 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold transition-colors cursor-pointer">
                     <span class="flex items-center gap-1.5">
-                        <i class="fas fa-bell"></i>
+                        <i class="fas fa-bell text-rose-500"></i>
                         <span>Allocation Requests</span>
                     </span>
-                    <span class="bg-white text-rose-600 text-[11px] font-black px-2 py-0.5 rounded-full shadow-2xs">
+                    <span class="bg-rose-600 text-white text-[11px] font-black px-2 py-0.5 rounded-full shadow-2xs">
                         {{ project.pending_requests_count }} Pending
                     </span>
                 </button>
@@ -71,106 +120,102 @@
             {% endif %}
             {% endif %}
 
-            <div class="flex justify-between items-center mb-3">
-                <span class="px-2.5 py-0.5 text-xs font-bold rounded-lg border
-                    {% if project.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700 border-emerald-200
-                    {% elif project.status == 'DEPLOYMENT' %}bg-purple-50 text-purple-700 border-purple-200
-                    {% elif project.status == 'TESTING' %}bg-amber-50 text-amber-700 border-amber-200
-                    {% elif project.status == 'DEVELOPMENT' %}bg-blue-50 text-blue-700 border-blue-200
-                    {% else %}bg-slate-100 text-slate-700 border-slate-200{% endif %}">
-                    Step {{ project.stage_step }}/5 • {{ project.get_status_display }}
-                </span>
-                <span class="text-xs text-slate-400 font-mono bg-slate-50 px-2 py-0.5 rounded border border-slate-100 font-semibold">{{ project.project_code }}</span>
-            </div>
-
-            <h3 class="text-lg font-bold text-slate-900 mb-1 group-hover:text-blue-600 transition-colors line-clamp-1">
+            <!-- Project Title & Description -->
+            <h3 class="text-base font-extrabold text-slate-900 mb-1 group-hover:text-blue-600 transition-colors line-clamp-1">
                 <a href="{% url 'project_tracker' project.pk %}">{{ project.name }}</a>
             </h3>
-            <p class="text-slate-500 text-xs mb-3 line-clamp-2 min-h-[2rem]">{{ project.description|default:"No description provided." }}</p>
+            <p class="text-slate-500 text-xs mb-3 line-clamp-2 min-h-[2rem] leading-relaxed">
+                {{ project.description|default:"No description provided." }}
+            </p>
 
-            <!-- Amazon Mini Step Progress Bar -->
-            <div class="bg-slate-50 border border-slate-100 rounded-xl p-2.5 mb-3">
-                <div class="flex items-center justify-between text-[11px] mb-1.5 font-medium text-slate-600">
-                    <span class="flex items-center gap-1">
-                        <i class="fas fa-route text-emerald-500"></i> Amazon Tracker
+            <!-- Software Lifecycle / Progress Bar -->
+            <div class="bg-slate-50/80 border border-slate-100 rounded-xl p-3 mb-3">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                    <span class="flex items-center gap-1.5 text-slate-600">
+                        <i class="fas fa-chart-line text-blue-500"></i> Project Progress
                     </span>
-                    <span class="text-slate-400">{{ project.total_logged_hours|floatformat:1 }}/{{ project.total_estimated_hours|floatformat:1 }} hrs</span>
+                    <span class="font-bold text-slate-900">{{ project.progress }}%</span>
                 </div>
-                <!-- 5 step segmented bar -->
-                <div class="grid grid-cols-5 gap-1 h-1.5 rounded-full overflow-hidden">
-                    <div class="rounded-full {% if project.stage_step >= 1 %}bg-emerald-500{% else %}bg-slate-200{% endif %}"></div>
-                    <div class="rounded-full {% if project.stage_step >= 2 %}bg-emerald-500{% else %}bg-slate-200{% endif %}"></div>
-                    <div class="rounded-full {% if project.stage_step >= 3 %}bg-emerald-500{% else %}bg-slate-200{% endif %}"></div>
-                    <div class="rounded-full {% if project.stage_step >= 4 %}bg-emerald-500{% else %}bg-slate-200{% endif %}"></div>
-                    <div class="rounded-full {% if project.stage_step >= 5 %}bg-emerald-500{% else %}bg-slate-200{% endif %}"></div>
+                <!-- Continuous Progress Bar -->
+                <div class="w-full bg-slate-200/70 rounded-full h-2 overflow-hidden mb-2">
+                    <div class="h-2 rounded-full transition-all duration-500 {% if project.progress >= 100 %}bg-emerald-500{% elif project.progress >= 50 %}bg-blue-600{% else %}bg-indigo-500{% endif %}"
+                         style="width: {{ project.progress }}%;"></div>
                 </div>
+                <div class="flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                    <span>Logged: <strong class="text-slate-800 font-bold">{{ project.total_logged_hours|floatformat:1 }}h</strong></span>
+                    <span>Estimated: <strong class="text-slate-800 font-bold">{{ project.total_estimated_hours|floatformat:1 }}h</strong></span>
+                </div>
+            </div>
+
+            <!-- Useful IT Metadata (Clean & Uncluttered) -->
+            <div class="flex items-center justify-between text-xs text-slate-500 py-2 border-t border-slate-100">
+                <div class="flex items-center gap-3">
+                    <a href="{% url 'project_milestones' project.pk %}" class="inline-flex items-center gap-1 text-slate-500 hover:text-emerald-700 transition-colors text-[11px] font-medium" title="Project Milestones">
+                        <i class="fas fa-flag-checkered text-emerald-500"></i>
+                        <span>{{ project.milestone_count|default:"0" }} Milestone{{ project.milestone_count|pluralize }}</span>
+                    </a>
+                    {% if project.active_servers_count %}
+                    <span class="text-slate-300">•</span>
+                    <a href="{% url 'project_servers' project.pk %}" class="inline-flex items-center gap-1 text-slate-500 hover:text-indigo-700 transition-colors text-[11px] font-medium" title="Server Access">
+                        <i class="fas fa-server text-indigo-500"></i>
+                        <span>{{ project.active_servers_count }} Server{{ project.active_servers_count|pluralize }}</span>
+                    </a>
+                    {% endif %}
+                </div>
+
+                {% if not request.user.is_superuser and request.user.employee.role != 'ADMIN' and request.user.employee.role != 'MANAGER' %}
+                    {% if project.id in user_allocated_project_ids %}
+                    <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                        <i class="fas fa-check-circle text-emerald-500"></i> Allocated
+                    </span>
+                    {% elif project.id in user_pending_request_project_ids %}
+                    <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                        <i class="fas fa-clock text-amber-500"></i> Pending
+                    </span>
+                    {% endif %}
+                {% endif %}
             </div>
         </div>
 
-        <div class="flex items-center justify-between pt-3 border-t border-slate-100">
-            <div class="flex items-center space-x-1.5">
-                <!-- Tracker Button -->
-                <a href="{% url 'project_tracker' project.pk %}" title="Amazon Lifecycle Tracker"
-                   class="px-2.5 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 shadow-2xs">
-                    <i class="fas fa-route"></i> Tracker
+        <!-- Clean Card Action Button (Single Primary Target) -->
+        <div class="pt-3 border-t border-slate-100 mt-1">
+            {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' or project.id in user_allocated_project_ids %}
+            <div class="flex items-center gap-2">
+                <a href="{% url 'project_tracker' project.pk %}"
+                   class="flex-1 inline-flex items-center justify-center gap-2 py-2 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs hover:shadow-sm transition-all group-hover:bg-blue-700">
+                    <span>Open Project</span>
+                    <i class="fas fa-arrow-right text-[11px] transition-transform group-hover:translate-x-0.5"></i>
                 </a>
-
-                <!-- Servers Button -->
-                <a href="{% url 'project_servers' project.pk %}" title="Server Credentials"
-                   class="px-2.5 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1">
-                    <i class="fas fa-server text-slate-500"></i> Servers
+                {% if project.tab_perms.servers or request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
+                <a href="{% url 'project_servers' project.pk %}" title="Server Access"
+                   class="p-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors">
+                    <i class="fas fa-server text-slate-600"></i>
                 </a>
-            </div>
-
-            <!-- Employee Allocation Status / Request Action -->
-            {% if not request.user.is_superuser and request.user.employee.role != 'ADMIN' and request.user.employee.role != 'MANAGER' %}
-            <div>
-                {% if project.id in user_allocated_project_ids %}
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold">
-                    <i class="fas fa-check-circle text-emerald-500"></i> Allocated
-                </span>
-                {% elif project.id in user_pending_request_project_ids %}
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[11px] font-bold">
-                    <i class="fas fa-clock text-amber-500"></i> Pending
-                </span>
-                {% else %}
-                <button type="button" onclick="openModal('{% url 'request_project_allocation' project.pk %}'); return false;"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs hover:shadow-sm transition-all cursor-pointer">
-                    <i class="fas fa-key text-[10px]"></i> Request Access
-                </button>
+                {% endif %}
+                {% if project.tab_perms.devops or request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
+                <a href="{% url 'project_devops' project.pk %}" title="DevOps Runbook"
+                   class="p-2 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition-colors">
+                    <i class="fas fa-terminal text-indigo-600"></i>
+                </a>
+                {% endif %}
+                {% if project.tab_perms.bugs or request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
+                <a href="{% url 'project_bugs' project.pk %}" title="Bug Tracker"
+                   class="p-2 px-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold transition-colors">
+                    <i class="fas fa-bug text-rose-600"></i>
+                </a>
                 {% endif %}
             </div>
-            {% endif %}
-
-            {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
-            <div class="flex items-center space-x-0.5">
-                <a href="{% url 'project_documents' project.pk %}" title="Documents"
-                   class="p-1.5 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors">
-                    <i class="fas fa-file-alt"></i>
-                </a>
-                <a href="{% url 'project_milestones' project.pk %}" title="Milestones"
-                   class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center text-xs">
-                    <i class="fas fa-flag-checkered mr-0.5"></i>
-                    <span>{{ project.milestone_count }}</span>
-                </a>
-                <a href="{% url 'allocate_employee' project.pk %}" 
-                   onclick="openModal(this.href); return false;" title="Allocate Employee"
-                   class="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors">
-                    <i class="fas fa-user-plus"></i>
-                </a>
-                <a href="{% url 'project_edit' project.pk %}" onclick="openModal(this.href); return false;" title="Edit Project" 
-                   class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
-                    <i class="fas fa-edit"></i>
-                </a>
-                <form id="archive-form-{{ project.pk }}" action="{% url 'project_archive' project.pk %}" method="post" class="inline">
-                    {% csrf_token %}
-                    <button type="button" title="{% if project.is_archived %}Unarchive{% else %}Archive{% endif %} Project"
-                        onclick="openArchiveModal('{{ project.pk }}', '{{ project.name }}', '{{ project.is_archived }}')"
-                        class="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors">
-                        <i class="fas {% if project.is_archived %}fa-box-open{% else %}fa-archive{% endif %}"></i>
-                    </button>
-                </form>
-            </div>
+            {% else %}
+                {% if project.id in user_pending_request_project_ids %}
+                <button disabled class="w-full py-2 px-3.5 bg-amber-50 border border-amber-200 text-amber-700 font-bold rounded-xl text-xs cursor-not-allowed flex items-center justify-center gap-1.5">
+                    <i class="fas fa-clock text-amber-500"></i> Allocation Request Pending
+                </button>
+                {% else %}
+                <button type="button" onclick="openModal('{% url 'request_project_allocation' project.pk %}'); return false;"
+                        class="w-full py-2 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs hover:shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fas fa-key text-[11px]"></i> Request Project Access
+                </button>
+                {% endif %}
             {% endif %}
         </div>
     </div>

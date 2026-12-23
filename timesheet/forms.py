@@ -531,3 +531,143 @@ class ProjectServerCredentialForm(forms.ModelForm):
                     "class": "w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-2xs"
                 })
 
+
+class ProjectDevOpsRunbookForm(forms.ModelForm):
+    class Meta:
+        model = ProjectDevOpsRunbook
+        fields = [
+            'ssh_command', 'server_password', 'project_directory', 'virtualenv_path',
+            'live_domain', 'admin_login_url', 'github_repo_url', 'git_token_or_pat',
+            'deployment_commands', 'service_restart_command', 'pip_requirements',
+            'env_variables', 'notes'
+        ]
+        widgets = {
+            'ssh_command': forms.TextInput(attrs={'placeholder': 'e.g. ssh root@82.29.160.180'}),
+            'server_password': forms.TextInput(attrs={'placeholder': 'e.g. Car@12345bon'}),
+            'project_directory': forms.TextInput(attrs={'placeholder': 'e.g. /home/ubuntu/crm/crm-backend'}),
+            'virtualenv_path': forms.TextInput(attrs={'placeholder': 'e.g. source /home/ubuntu/crm/crm-backend/env/bin/activate'}),
+            'live_domain': forms.TextInput(attrs={'placeholder': 'e.g. https://carbon-crm-test.carbongurukulam.in'}),
+            'admin_login_url': forms.TextInput(attrs={'placeholder': 'e.g. https://carbon-crm-test.carbongurukulam.in/admin/'}),
+            'github_repo_url': forms.TextInput(attrs={'placeholder': 'e.g. https://github.com/organization/crm-repo.git'}),
+            'git_token_or_pat': forms.TextInput(attrs={'placeholder': 'e.g. ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}),
+            'deployment_commands': forms.Textarea(attrs={
+                'rows': 4,
+                'placeholder': 'e.g.\ngit init\ngit remote add origin <repo_url>\ngit pull origin dev\npython3 manage.py migrate\npython3 manage.py collectstatic --noinput',
+                'class': 'font-mono text-xs'
+            }),
+            'service_restart_command': forms.TextInput(attrs={'placeholder': 'e.g. sudo systemctl restart vibe9k_oms'}),
+            'pip_requirements': forms.Textarea(attrs={
+                'rows': 3,
+                'placeholder': 'e.g. celery, daphne, django-cors-headers, django-filter, gunicorn',
+                'class': 'font-mono text-xs'
+            }),
+            'env_variables': forms.Textarea(attrs={
+                'rows': 4,
+                'placeholder': 'e.g.\nDEBUG=False\nSECRET_KEY=...\nDATABASE_URL=postgres://...',
+                'class': 'font-mono text-xs'
+            }),
+            'notes': forms.Textarea(attrs={
+                'rows': 3,
+                'placeholder': 'e.g. Nginx config location /etc/nginx/sites-available/, port 8000 reverse proxy...'
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            if not isinstance(field.widget, (forms.CheckboxInput, forms.FileInput)):
+                existing_class = field.widget.attrs.get('class', '')
+                field.widget.attrs['class'] = (
+                    f"w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-2xs {existing_class}"
+                ).strip()
+
+
+class ProjectTabPermissionForm(forms.ModelForm):
+    class Meta:
+        model = ProjectTabPermission
+        fields = [
+            'can_view_tracker', 'can_view_servers', 'can_view_milestones',
+            'can_view_documents', 'can_view_devops', 'can_view_bugs'
+        ]
+        widgets = {
+            'can_view_tracker': forms.CheckboxInput(attrs={'class': 'w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500'}),
+            'can_view_servers': forms.CheckboxInput(attrs={'class': 'w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500'}),
+            'can_view_milestones': forms.CheckboxInput(attrs={'class': 'w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500'}),
+            'can_view_documents': forms.CheckboxInput(attrs={'class': 'w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500'}),
+            'can_view_devops': forms.CheckboxInput(attrs={'class': 'w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500'}),
+            'can_view_bugs': forms.CheckboxInput(attrs={'class': 'w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500'}),
+        }
+
+
+class BugForm(forms.ModelForm):
+    class Meta:
+        model = Bug
+        fields = [
+            'project', 'milestone', 'task', 'title', 'module_or_page',
+            'bug_type', 'severity', 'priority', 'status', 'environment',
+            'assigned_to', 'due_date',
+            'description', 'steps_to_reproduce', 'expected_result', 'actual_result',
+        ]
+        widgets = {
+            'title': forms.TextInput(attrs={'placeholder': 'Short, clear summary of the bug (e.g. Login button unresponsive on mobile)'}),
+            'module_or_page': forms.TextInput(attrs={'placeholder': 'e.g. /login/, Checkout API, Dashboard header'}),
+            'due_date': forms.DateInput(attrs={'type': 'date'}),
+            'description': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Additional context, browser/OS info, or impact...'}),
+            'steps_to_reproduce': forms.Textarea(attrs={'rows': 3, 'placeholder': '1. Go to ...\n2. Click on ...\n3. Observe error'}),
+            'expected_result': forms.Textarea(attrs={'rows': 2, 'placeholder': 'What should happen...'}),
+            'actual_result': forms.Textarea(attrs={'rows': 2, 'placeholder': 'What actually happened...'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        project_id = kwargs.pop('project_id', None)
+        super().__init__(*args, **kwargs)
+
+        # Allow assigning to any active employee in the system
+        self.fields['assigned_to'].queryset = Employee.objects.filter(
+            is_active=True
+        ).select_related('user').order_by('user__first_name', 'user__username')
+        self.fields['assigned_to'].empty_label = "— Unassigned —"
+
+        self.fields['project'].queryset = Project.objects.filter(
+            is_archived=False
+        ).order_by('-start_date', 'name')
+
+        if project_id:
+            self.fields['project'].initial = project_id
+            self.fields['milestone'].queryset = Milestone.objects.filter(project_id=project_id).order_by('due_date')
+            self.fields['task'].queryset = Task.objects.filter(project_id=project_id).order_by('-id')
+        elif self.instance and self.instance.pk and self.instance.project_id:
+            self.fields['milestone'].queryset = Milestone.objects.filter(project_id=self.instance.project_id).order_by('due_date')
+            self.fields['task'].queryset = Task.objects.filter(project_id=self.instance.project_id).order_by('-id')
+        else:
+            self.fields['milestone'].queryset = Milestone.objects.select_related('project').order_by('due_date')
+            self.fields['task'].queryset = Task.objects.select_related('project').order_by('-id')
+
+        # Respect posted project when validating milestone/task dynamically
+        if self.data.get('project'):
+            try:
+                pid = int(self.data.get('project'))
+                self.fields['milestone'].queryset = Milestone.objects.filter(project_id=pid).order_by('due_date')
+                self.fields['task'].queryset = Task.objects.filter(project_id=pid).order_by('-id')
+            except (ValueError, TypeError):
+                pass
+
+        for name, field in self.fields.items():
+            if not isinstance(field.widget, (forms.CheckboxInput, forms.FileInput)):
+                field.widget.attrs.update({
+                    'class': 'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-rose-500 focus:border-rose-500 transition-all shadow-2xs'
+                })
+
+
+class BugCommentForm(forms.ModelForm):
+    class Meta:
+        model = BugComment
+        fields = ['comment']
+        widgets = {
+            'comment': forms.Textarea(attrs={
+                'rows': 3,
+                'placeholder': 'Write a comment, test note, or fix update...',
+                'class': 'w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-rose-500 focus:border-rose-500 transition-all shadow-2xs'
+            })
+        }
+

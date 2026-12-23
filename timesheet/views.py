@@ -162,7 +162,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             ).select_related('employee__user', 'project')
 
         # ---------------------------------------------
-        # Active Projects Overview (Remaining time & Amazon tracker)
+        # Active Projects Overview (Remaining time & Lifecycle pipeline)
         # ---------------------------------------------
         if is_manager_or_admin:
             active_projects = Project.objects.filter(is_archived=False).order_by('-start_date')[:6]
@@ -254,6 +254,11 @@ class ProjectListView(LoginRequiredMixin, ListView):
         user = self.request.user
         user_employee = getattr(user, 'employee', None)
         context['show_all'] = self.request.GET.get('all') == '1'
+
+        # Attach tab view permissions to each project for current user
+        for p in context.get('projects', []):
+            p.tab_perms = p.get_user_tab_permissions(user)
+
         if user_employee:
             today = timezone.now().date()
             context['user_allocated_project_ids'] = list(
@@ -1528,22 +1533,47 @@ def delete_task_image(request, pk):
     return JsonResponse({"success": True})
 from datetime import date
 
+@login_required
 def project_milestones(request, pk):
-    project = Project.objects.get(pk=pk)
+    project = get_object_or_404(Project, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+
+    if not project.user_can_view_tab(user, 'milestones'):
+        messages.error(request, "Access restricted. You do not have permission to view milestones for this project.")
+        return redirect('project_tracker', pk=project.pk)
+
     milestones = project.milestones.all()
+    tab_perms = project.get_user_tab_permissions(user)
 
     return render(request, "timesheet/milestone_list.html", {
         "project": project,
         "milestones": milestones,
-        "today": date.today()   # 🔥 REQUIRED
+        "today": date.today(),
+        "tab_perms": tab_perms,
+        "is_admin": is_admin,
     })
+
+@login_required
 def project_documents(request, pk):
-    project = Project.objects.get(pk=pk)
+    project = get_object_or_404(Project, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+
+    if not project.user_can_view_tab(user, 'documents'):
+        messages.error(request, "Access restricted. You do not have permission to view documents for this project.")
+        return redirect('project_tracker', pk=project.pk)
+
     documents = project.documents.all()
+    tab_perms = project.get_user_tab_permissions(user)
 
     return render(request, "timesheet/document_list.html", {
         "project": project,
-        "documents": documents
+        "documents": documents,
+        "tab_perms": tab_perms,
+        "is_admin": is_admin,
     })
 def document_create(request, project_id):
 
@@ -2605,22 +2635,17 @@ def project_servers(request, pk):
     emp = getattr(user, 'employee', None)
     is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
 
-    if not is_admin:
-        today = timezone.now().date()
-        is_allocated = ProjectAllocation.objects.filter(
-            project=project,
-            employee=emp,
-            end_date__gte=today
-        ).exists()
-        if not is_allocated:
-            messages.error(request, "You do not have access to server credentials for this project.")
-            return redirect('project_list')
+    if not project.user_can_view_tab(user, 'servers'):
+        messages.error(request, "Access restricted. You do not have permission to view server credentials for this project.")
+        return redirect('project_tracker', pk=project.pk)
 
     credentials = project.server_credentials.all().order_by('-environment', 'name')
+    tab_perms = project.get_user_tab_permissions(user)
     context = {
         'project': project,
         'credentials': credentials,
-        'is_admin': is_admin
+        'is_admin': is_admin,
+        'tab_perms': tab_perms,
     }
     return render(request, 'timesheet/project_servers.html', context)
 
@@ -2723,7 +2748,7 @@ def server_delete(request, pk):
 
 
 # ----------------------------------------------------
-# Amazon-Style Project Visual Progress Tracker
+# Project Software Lifecycle Visual Progress Tracker
 # ----------------------------------------------------
 @login_required
 def project_tracker(request, pk):
@@ -2732,7 +2757,11 @@ def project_tracker(request, pk):
     emp = getattr(user, 'employee', None)
     is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
 
-    # 5 Amazon-Style Pipeline Stages
+    if not project.user_can_view_tab(user, 'tracker'):
+        messages.error(request, "Access restricted. You do not have permission to view the progress tracker for this project.")
+        return redirect('project_list')
+
+    # 5 Software Lifecycle Pipeline Stages
     STAGES = [
         {
             'id': 'REQUIREMENT_ANALYSIS',
@@ -2801,6 +2830,7 @@ def project_tracker(request, pk):
         projected_date = project.end_date
 
     servers = project.server_credentials.filter(is_active=True).order_by('-environment')
+    tab_perms = project.get_user_tab_permissions(user)
 
     context = {
         'project': project,
@@ -2814,6 +2844,7 @@ def project_tracker(request, pk):
         'projected_date': projected_date,
         'servers': servers,
         'is_admin': is_admin,
+        'tab_perms': tab_perms,
     }
     return render(request, 'timesheet/project_tracker.html', context)
 
@@ -2842,5 +2873,741 @@ def project_update_stage(request, pk):
             return JsonResponse({'success': False, 'error': 'Invalid status.'}, status=400)
 
     return redirect('project_tracker', pk=project.pk)
+
+
+# ----------------------------------------------------
+# Project DevOps Runbook & Workspace
+# ----------------------------------------------------
+@login_required
+def project_devops(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+
+    # Check permission
+    if not project.user_can_view_tab(user, 'devops'):
+        messages.error(request, "Access restricted. You do not have permission to view the DevOps Runbook for this project.")
+        return redirect('project_tracker', pk=project.pk)
+
+    runbook, _ = ProjectDevOpsRunbook.objects.get_or_create(project=project)
+
+    # Parse pip requirements into a clean list of chips
+    pip_items = []
+    if runbook.pip_requirements:
+        raw_pips = re.split(r'[\r\n,]+', runbook.pip_requirements)
+        pip_items = [p.strip() for p in raw_pips if p.strip()]
+
+    # Parse deployment commands into lines for clean code presentation
+    deploy_lines = []
+    if runbook.deployment_commands:
+        deploy_lines = [line.strip() for line in runbook.deployment_commands.splitlines() if line.strip()]
+
+    # Parse env variables into lines
+    env_lines = []
+    if runbook.env_variables:
+        env_lines = [line.strip() for line in runbook.env_variables.splitlines() if line.strip()]
+
+    tab_perms = project.get_user_tab_permissions(user)
+
+    context = {
+        'project': project,
+        'runbook': runbook,
+        'pip_items': pip_items,
+        'deploy_lines': deploy_lines,
+        'env_lines': env_lines,
+        'is_admin': is_admin,
+        'tab_perms': tab_perms,
+    }
+    return render(request, 'timesheet/project_devops.html', context)
+
+
+@login_required
+def project_devops_edit(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+
+    if not is_admin:
+        messages.error(request, "Only Admins and Managers can edit the DevOps Runbook.")
+        return redirect('project_devops', pk=project.pk)
+
+    runbook, _ = ProjectDevOpsRunbook.objects.get_or_create(project=project)
+    is_modal = request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('modal') == '1'
+
+    if request.method == 'POST':
+        form = ProjectDevOpsRunbookForm(request.POST, instance=runbook)
+        if form.is_valid():
+            obj = form.save(commit=False)
+            obj.project = project
+            obj.updated_by = user
+            obj.save()
+            messages.success(request, f"DevOps Runbook for {project.name} updated successfully.")
+            if is_modal:
+                return JsonResponse({'success': True, 'redirect': reverse('project_devops', kwargs={'pk': project.pk})})
+            return redirect('project_devops', pk=project.pk)
+        else:
+            if is_modal:
+                from django.template.loader import render_to_string
+                html = render_to_string('timesheet/modal_devops_form.html', {'form': form, 'project': project}, request=request)
+                return JsonResponse({'html': html}, status=400)
+    else:
+        form = ProjectDevOpsRunbookForm(instance=runbook)
+
+    context = {
+        'project': project,
+        'form': form,
+        'is_modal': is_modal,
+    }
+    template = 'timesheet/modal_devops_form.html' if is_modal else 'timesheet/project_devops_form.html'
+    return render(request, template, context)
+
+
+# ----------------------------------------------------
+# Granular Tab View Permissions Management
+# ----------------------------------------------------
+@login_required
+def project_tab_permissions(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+
+    if not is_admin:
+        messages.error(request, "Only Admins and Managers can manage project tab permissions.")
+        return redirect('project_tracker', pk=project.pk)
+
+    # Get all active employees allocated to this project
+    allocations = project.allocations.filter(employee__is_active=True).select_related('employee__user')
+    allocated_employees = [a.employee for a in allocations]
+
+    # Also retrieve any other employees who might already have a custom record
+    existing_perms = {p.employee_id: p for p in project.tab_permissions.select_related('employee__user').all()}
+
+    # Merge list of employees to manage
+    all_employees = list(allocated_employees)
+    for p in existing_perms.values():
+        if p.employee not in all_employees:
+            all_employees.append(p.employee)
+
+    # If no employees allocated, also include active employees from system so admin can configure ahead
+    if not all_employees:
+        all_employees = list(Employee.objects.filter(is_active=True).select_related('user'))
+
+    # Build data list for template
+    employee_perms_data = []
+    for emp_obj in all_employees:
+        perm = existing_perms.get(emp_obj.pk)
+        is_alloc = emp_obj in allocated_employees
+        if not perm:
+            perm_dict = {
+                'employee': emp_obj,
+                'can_view_tracker': True if is_alloc else False,
+                'can_view_servers': False,
+                'can_view_milestones': True if is_alloc else False,
+                'can_view_documents': True if is_alloc else False,
+                'can_view_devops': False,
+                'can_view_bugs': True if is_alloc else False,
+                'is_allocated': is_alloc,
+                'is_persisted': False,
+            }
+        else:
+            perm_dict = {
+                'employee': emp_obj,
+                'can_view_tracker': perm.can_view_tracker,
+                'can_view_servers': perm.can_view_servers,
+                'can_view_milestones': perm.can_view_milestones,
+                'can_view_documents': perm.can_view_documents,
+                'can_view_devops': perm.can_view_devops,
+                'can_view_bugs': perm.can_view_bugs,
+                'is_allocated': is_alloc,
+                'is_persisted': True,
+            }
+        employee_perms_data.append(perm_dict)
+
+    if request.method == 'POST':
+        # Batch save all submitted checkboxes
+        for emp_obj in all_employees:
+            prefix = f"emp_{emp_obj.pk}_"
+            can_tracker = f"{prefix}tracker" in request.POST
+            can_servers = f"{prefix}servers" in request.POST
+            can_milestones = f"{prefix}milestones" in request.POST
+            can_documents = f"{prefix}documents" in request.POST
+            can_devops = f"{prefix}devops" in request.POST
+            can_bugs = f"{prefix}bugs" in request.POST
+
+            ProjectTabPermission.objects.update_or_create(
+                project=project,
+                employee=emp_obj,
+                defaults={
+                    'can_view_tracker': can_tracker,
+                    'can_view_servers': can_servers,
+                    'can_view_milestones': can_milestones,
+                    'can_view_documents': can_documents,
+                    'can_view_devops': can_devops,
+                    'can_view_bugs': can_bugs,
+                }
+            )
+
+        messages.success(request, f"Tab view permissions for {project.name} updated successfully.")
+        return redirect('project_tab_permissions', pk=project.pk)
+
+    tab_perms = project.get_user_tab_permissions(user)
+
+    context = {
+        'project': project,
+        'employee_perms_data': employee_perms_data,
+        'tab_perms': tab_perms,
+        'is_admin': is_admin,
+    }
+    return render(request, 'timesheet/project_tab_permissions.html', context)
+
+
+@login_required
+def project_tab_permissions_toggle(request, pk, employee_id):
+    project = get_object_or_404(Project, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+
+    if not is_admin:
+        return JsonResponse({'success': False, 'error': 'Permission denied.'}, status=403)
+
+    if request.method == 'POST':
+        target_employee = get_object_or_404(Employee, pk=employee_id)
+        action = request.POST.get('action', 'toggle')
+
+        perm, _ = ProjectTabPermission.objects.get_or_create(
+            project=project,
+            employee=target_employee,
+            defaults={
+                'can_view_tracker': True,
+                'can_view_servers': False,
+                'can_view_milestones': True,
+                'can_view_documents': True,
+                'can_view_devops': False,
+                'can_view_bugs': True,
+            }
+        )
+
+        if action == 'toggle':
+            field = request.POST.get('field')
+            if field in ['can_view_tracker', 'can_view_servers', 'can_view_milestones', 'can_view_documents', 'can_view_devops', 'can_view_bugs']:
+                val = request.POST.get('value')
+                new_val = not getattr(perm, field) if val is None else (val in ['true', '1', True])
+                setattr(perm, field, new_val)
+                perm.save()
+                return JsonResponse({'success': True, 'field': field, 'new_value': new_val})
+
+        elif action == 'preset':
+            preset = request.POST.get('preset')
+            if preset in ['full', 'devops']:
+                perm.can_view_tracker = True
+                perm.can_view_servers = True
+                perm.can_view_milestones = True
+                perm.can_view_documents = True
+                perm.can_view_devops = True
+                perm.can_view_bugs = True
+            elif preset == 'developer':
+                perm.can_view_tracker = True
+                perm.can_view_servers = True
+                perm.can_view_milestones = True
+                perm.can_view_documents = True
+                perm.can_view_devops = False
+                perm.can_view_bugs = True
+            elif preset == 'viewer':
+                perm.can_view_tracker = True
+                perm.can_view_servers = False
+                perm.can_view_milestones = True
+                perm.can_view_documents = True
+                perm.can_view_devops = False
+                perm.can_view_bugs = True
+            elif preset == 'none':
+                perm.can_view_tracker = False
+                perm.can_view_servers = False
+                perm.can_view_milestones = False
+                perm.can_view_documents = False
+                perm.can_view_devops = False
+                perm.can_view_bugs = False
+            perm.save()
+            return JsonResponse({
+                'success': True,
+                'perms': {
+                    'tracker': perm.can_view_tracker,
+                    'servers': perm.can_view_servers,
+                    'milestones': perm.can_view_milestones,
+                    'documents': perm.can_view_documents,
+                    'devops': perm.can_view_devops,
+                    'bugs': perm.can_view_bugs,
+                }
+            })
+
+    return JsonResponse({'success': False, 'error': 'Invalid request.'}, status=400)
+
+
+# ----------------------------------------------------
+# Bug Tracker Module (Inspired by uBugTrack)
+# ----------------------------------------------------
+
+def _is_bug_manager(user):
+    emp = getattr(user, 'employee', None)
+    return user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER', 'TESTER'])
+
+
+def _bug_stats_for_qs(qs):
+    return {
+        'total': qs.count(),
+        'open': qs.filter(status__in=['OPEN', 'ASSIGNED', 'REOPENED']).count(),
+        'in_progress': qs.filter(status='IN_PROGRESS').count(),
+        'fixed': qs.filter(status='FIXED').count(),
+        'critical': qs.filter(severity__in=['CRITICAL', 'HIGH']).exclude(status__in=['CLOSED', 'WONT_FIX']).count(),
+        'closed': qs.filter(status__in=['CLOSED', 'WONT_FIX']).count(),
+    }
+
+
+def _apply_bug_filters(qs, request):
+    project_id = request.GET.get('project', '').strip()
+    status = request.GET.get('status', '').strip()
+    severity = request.GET.get('severity', '').strip()
+    priority = request.GET.get('priority', '').strip()
+    assigned_to = request.GET.get('assigned_to', '').strip()
+    tab = request.GET.get('tab', 'all').strip()
+    q = request.GET.get('q', '').strip()
+
+    user = request.user
+    emp = getattr(user, 'employee', None)
+
+    if tab == 'assigned_to_me' and emp:
+        qs = qs.filter(assigned_to=emp)
+    elif tab == 'reported_by_me':
+        qs = qs.filter(reported_by=user)
+    elif tab == 'open':
+        qs = qs.exclude(status__in=['CLOSED', 'WONT_FIX'])
+    elif tab == 'retest':
+        qs = qs.filter(status='FIXED')
+    elif tab == 'critical':
+        qs = qs.filter(severity__in=['CRITICAL', 'HIGH']).exclude(status__in=['CLOSED', 'WONT_FIX'])
+
+    if project_id:
+        qs = qs.filter(project_id=project_id)
+    if status:
+        qs = qs.filter(status=status)
+    if severity:
+        qs = qs.filter(severity=severity)
+    if priority:
+        qs = qs.filter(priority=priority)
+    if assigned_to == 'unassigned':
+        qs = qs.filter(assigned_to__isnull=True)
+    elif assigned_to:
+        qs = qs.filter(assigned_to_id=assigned_to)
+    if q:
+        qs = qs.filter(
+            Q(bug_key__icontains=q) |
+            Q(title__icontains=q) |
+            Q(description__icontains=q) |
+            Q(module_or_page__icontains=q) |
+            Q(project__name__icontains=q) |
+            Q(project__project_code__icontains=q)
+        )
+
+    filters = {
+        'project': project_id,
+        'status': status,
+        'severity': severity,
+        'priority': priority,
+        'assigned_to': assigned_to,
+        'tab': tab,
+        'q': q,
+    }
+    return qs, filters
+
+
+@login_required
+def bug_list(request):
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+    is_tester = emp and emp.role == 'TESTER'
+
+    base_qs = Bug.objects.select_related(
+        'project', 'milestone', 'task', 'reported_by', 'assigned_to__user'
+    ).prefetch_related('attachments', 'comments')
+
+    if _is_bug_manager(user):
+        projects = Project.objects.filter(is_archived=False).order_by('-start_date', 'name')
+    elif emp:
+        allocated_project_ids = ProjectAllocation.objects.filter(
+            employee=emp
+        ).values_list('project_id', flat=True)
+        base_qs = base_qs.filter(
+            Q(project_id__in=allocated_project_ids) |
+            Q(assigned_to=emp) |
+            Q(reported_by=user)
+        ).distinct()
+        projects = Project.objects.filter(
+            Q(id__in=allocated_project_ids) | Q(bugs__assigned_to=emp) | Q(bugs__reported_by=user),
+            is_archived=False
+        ).distinct().order_by('-start_date', 'name')
+    else:
+        base_qs = base_qs.filter(reported_by=user)
+        projects = Project.objects.filter(is_archived=False).order_by('-start_date', 'name')
+
+    stats = _bug_stats_for_qs(base_qs)
+    bugs, filters = _apply_bug_filters(base_qs, request)
+    employees = Employee.objects.filter(is_active=True).select_related('user').order_by('user__first_name', 'user__username')
+
+    context = {
+        'bugs': bugs,
+        'stats': stats,
+        'filters': filters,
+        'projects': projects,
+        'employees': employees,
+        'status_choices': Bug.STATUS_CHOICES,
+        'severity_choices': Bug.SEVERITY_CHOICES,
+        'priority_choices': Bug.PRIORITY_CHOICES,
+        'is_admin': is_admin,
+        'is_tester': is_tester,
+        'can_report_bug': True,
+    }
+    return render(request, 'timesheet/bug_list.html', context)
+
+
+@login_required
+def project_bugs(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+
+    if not project.user_can_view_tab(user, 'bugs'):
+        messages.error(request, "Access restricted. You do not have permission to view bugs for this project.")
+        return redirect('project_tracker', pk=project.pk)
+
+    base_qs = project.bugs.select_related(
+        'project', 'milestone', 'task', 'reported_by', 'assigned_to__user'
+    ).prefetch_related('attachments', 'comments')
+
+    stats = _bug_stats_for_qs(base_qs)
+    bugs, filters = _apply_bug_filters(base_qs, request)
+    employees = Employee.objects.filter(is_active=True).select_related('user').order_by('user__first_name', 'user__username')
+    tab_perms = project.get_user_tab_permissions(user)
+
+    context = {
+        'project': project,
+        'bugs': bugs,
+        'stats': stats,
+        'filters': filters,
+        'employees': employees,
+        'status_choices': Bug.STATUS_CHOICES,
+        'severity_choices': Bug.SEVERITY_CHOICES,
+        'priority_choices': Bug.PRIORITY_CHOICES,
+        'is_admin': is_admin,
+        'tab_perms': tab_perms,
+    }
+    return render(request, 'timesheet/project_bugs.html', context)
+
+
+@login_required
+def bug_create(request, project_id=None):
+    from django.template.loader import render_to_string
+
+    is_modal = request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('modal') == '1'
+    project_obj = Project.objects.filter(pk=project_id).first() if project_id else None
+
+    if request.method == 'POST':
+        form = BugForm(request.POST, request.FILES, project_id=project_id)
+        if form.is_valid():
+            bug = form.save(commit=False)
+            bug.reported_by = request.user
+            bug.save()
+
+            files = request.FILES.getlist('attachments')
+            for f in files:
+                BugAttachment.objects.create(
+                    bug=bug,
+                    file=f,
+                    caption=f.name,
+                    uploaded_by=request.user
+                )
+
+            if bug.assigned_to:
+                assignee_name = bug.assigned_to.user.get_full_name() or bug.assigned_to.user.username
+                BugComment.objects.create(
+                    bug=bug,
+                    author=request.user,
+                    comment=f"Bug reported and assigned to {assignee_name}.",
+                    is_status_change=True
+                )
+            else:
+                BugComment.objects.create(
+                    bug=bug,
+                    author=request.user,
+                    comment="Bug reported (Unassigned).",
+                    is_status_change=True
+                )
+
+            messages.success(request, f"Bug {bug.bug_key} reported successfully.")
+            redirect_url = reverse('project_bugs', kwargs={'pk': project_id}) if project_id else reverse('bug_detail', kwargs={'pk': bug.pk})
+
+            if is_modal:
+                return JsonResponse({'success': True, 'redirect': redirect_url})
+            return redirect(redirect_url)
+        else:
+            if is_modal:
+                html = render_to_string(
+                    'timesheet/modal_bug_form.html',
+                    {'form': form, 'project': project_obj, 'project_id': project_id, 'is_edit': False},
+                    request=request
+                )
+                return JsonResponse({'html': html}, status=400)
+    else:
+        initial = {}
+        if project_id:
+            initial['project'] = project_id
+        form = BugForm(initial=initial, project_id=project_id)
+
+    context = {
+        'form': form,
+        'project': project_obj,
+        'project_id': project_id,
+        'is_modal': is_modal,
+        'is_edit': False,
+    }
+    template = 'timesheet/modal_bug_form.html' if is_modal else 'timesheet/bug_form_page.html'
+    return render(request, template, context)
+
+
+@login_required
+def bug_detail(request, pk):
+    bug = get_object_or_404(
+        Bug.objects.select_related('project', 'milestone', 'task', 'reported_by', 'assigned_to__user'),
+        pk=pk
+    )
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+    can_delete = is_admin or (bug.reported_by_id == user.id)
+
+    if request.method == 'POST' and 'attachment_upload' in request.POST:
+        files = request.FILES.getlist('attachments')
+        caption = request.POST.get('caption', '').strip()
+        for f in files:
+            BugAttachment.objects.create(
+                bug=bug,
+                file=f,
+                caption=caption or f.name,
+                uploaded_by=user
+            )
+        if files:
+            messages.success(request, f"Uploaded {len(files)} attachment(s).")
+        return redirect('bug_detail', pk=bug.pk)
+
+    employees = Employee.objects.filter(is_active=True).select_related('user').order_by('user__first_name', 'user__username')
+    comment_form = BugCommentForm()
+    tab_perms = bug.project.get_user_tab_permissions(user)
+
+    context = {
+        'bug': bug,
+        'project': bug.project,
+        'attachments': bug.attachments.all(),
+        'comments': bug.comments.select_related('author').all(),
+        'comment_form': comment_form,
+        'employees': employees,
+        'status_choices': Bug.STATUS_CHOICES,
+        'severity_choices': Bug.SEVERITY_CHOICES,
+        'priority_choices': Bug.PRIORITY_CHOICES,
+        'is_admin': is_admin,
+        'can_delete': can_delete,
+        'tab_perms': tab_perms,
+    }
+    return render(request, 'timesheet/bug_detail.html', context)
+
+
+@login_required
+def bug_edit(request, pk):
+    from django.template.loader import render_to_string
+
+    bug = get_object_or_404(Bug, pk=pk)
+    is_modal = request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('modal') == '1'
+
+    old_status = bug.status
+    old_assignee_id = bug.assigned_to_id
+
+    if request.method == 'POST':
+        form = BugForm(request.POST, request.FILES, instance=bug)
+        if form.is_valid():
+            updated_bug = form.save()
+
+            files = request.FILES.getlist('attachments')
+            for f in files:
+                BugAttachment.objects.create(
+                    bug=updated_bug,
+                    file=f,
+                    caption=f.name,
+                    uploaded_by=request.user
+                )
+
+            changes = []
+            if updated_bug.status != old_status:
+                old_label = dict(Bug.STATUS_CHOICES).get(old_status, old_status)
+                new_label = updated_bug.get_status_display()
+                changes.append(f"Status changed from {old_label} to {new_label}")
+            if updated_bug.assigned_to_id != old_assignee_id:
+                new_assignee = (
+                    updated_bug.assigned_to.user.get_full_name() or updated_bug.assigned_to.user.username
+                    if updated_bug.assigned_to else "Unassigned"
+                )
+                changes.append(f"Assigned to {new_assignee}")
+            if changes:
+                BugComment.objects.create(
+                    bug=updated_bug,
+                    author=request.user,
+                    comment="; ".join(changes) + ".",
+                    is_status_change=True
+                )
+
+            messages.success(request, f"Bug {updated_bug.bug_key} updated successfully.")
+            redirect_url = reverse('bug_detail', kwargs={'pk': updated_bug.pk})
+            if is_modal:
+                return JsonResponse({'success': True, 'redirect': redirect_url})
+            return redirect(redirect_url)
+        else:
+            if is_modal:
+                html = render_to_string(
+                    'timesheet/modal_bug_form.html',
+                    {'form': form, 'bug': bug, 'project': bug.project, 'is_edit': True},
+                    request=request
+                )
+                return JsonResponse({'html': html}, status=400)
+    else:
+        form = BugForm(instance=bug)
+
+    context = {
+        'form': form,
+        'bug': bug,
+        'project': bug.project,
+        'is_modal': is_modal,
+        'is_edit': True,
+    }
+    template = 'timesheet/modal_bug_form.html' if is_modal else 'timesheet/bug_form_page.html'
+    return render(request, template, context)
+
+
+@login_required
+def bug_delete(request, pk):
+    bug = get_object_or_404(Bug, pk=pk)
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+
+    if not (is_admin or bug.reported_by_id == user.id):
+        messages.error(request, "You do not have permission to delete this bug.")
+        return redirect('bug_detail', pk=bug.pk)
+
+    if request.method == 'POST':
+        key = bug.bug_key
+        project_id = bug.project_id
+        bug.delete()
+        messages.success(request, f"Bug {key} was deleted.")
+        next_url = request.POST.get('next')
+        if next_url:
+            return redirect(next_url)
+        return redirect('project_bugs', pk=project_id)
+
+    return render(request, 'timesheet/entry_confirm_delete.html', {
+        'object': bug,
+        'title': f"Delete Bug {bug.bug_key}"
+    })
+
+
+@login_required
+def bug_quick_update(request, pk):
+    bug = get_object_or_404(Bug, pk=pk)
+    if request.method != 'POST':
+        return redirect('bug_detail', pk=bug.pk)
+
+    old_status = bug.status
+    old_assignee_id = bug.assigned_to_id
+    changes = []
+
+    new_status = request.POST.get('status')
+    if new_status and new_status in dict(Bug.STATUS_CHOICES):
+        bug.status = new_status
+
+    if 'assigned_to' in request.POST:
+        raw_assignee = request.POST.get('assigned_to', '').strip()
+        if raw_assignee == '':
+            bug.assigned_to = None
+        else:
+            assignee = Employee.objects.filter(pk=raw_assignee, is_active=True).first()
+            if assignee:
+                bug.assigned_to = assignee
+
+    bug.save()
+
+    if bug.status != old_status:
+        old_label = dict(Bug.STATUS_CHOICES).get(old_status, old_status)
+        changes.append(f"Status changed from {old_label} to {bug.get_status_display()}")
+    if bug.assigned_to_id != old_assignee_id:
+        new_assignee_name = (
+            bug.assigned_to.user.get_full_name() or bug.assigned_to.user.username
+            if bug.assigned_to else "Unassigned"
+        )
+        changes.append(f"Reassigned to {new_assignee_name}")
+
+    if changes:
+        BugComment.objects.create(
+            bug=bug,
+            author=request.user,
+            comment="; ".join(changes) + ".",
+            is_status_change=True
+        )
+
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        return JsonResponse({
+            'success': True,
+            'status': bug.status,
+            'status_display': bug.get_status_display(),
+            'assigned_to': (
+                bug.assigned_to.user.get_full_name() or bug.assigned_to.user.username
+                if bug.assigned_to else "Unassigned"
+            )
+        })
+
+    messages.success(request, f"Bug {bug.bug_key} updated.")
+    return redirect(request.POST.get('next') or reverse('bug_detail', kwargs={'pk': bug.pk}))
+
+
+@login_required
+def bug_add_comment(request, pk):
+    bug = get_object_or_404(Bug, pk=pk)
+    if request.method == 'POST':
+        form = BugCommentForm(request.POST)
+        if form.is_valid():
+            comment = form.save(commit=False)
+            comment.bug = bug
+            comment.author = request.user
+            comment.save()
+            messages.success(request, "Comment added.")
+    return redirect('bug_detail', pk=bug.pk)
+
+
+@login_required
+def bug_delete_attachment(request, pk):
+    attachment = get_object_or_404(BugAttachment, pk=pk)
+    bug = attachment.bug
+    user = request.user
+    emp = getattr(user, 'employee', None)
+    is_admin = user.is_superuser or (emp and emp.role in ['ADMIN', 'MANAGER'])
+
+    if not (is_admin or attachment.uploaded_by_id == user.id or bug.reported_by_id == user.id):
+        messages.error(request, "Permission denied.")
+        return redirect('bug_detail', pk=bug.pk)
+
+    if request.method == 'POST':
+        attachment.delete()
+        messages.success(request, "Attachment removed.")
+    return redirect('bug_detail', pk=bug.pk)
 
 

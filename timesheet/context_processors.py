@@ -1,4 +1,4 @@
-from .models import ProjectAllocationRequest
+from .models import ProjectAllocationRequest, Bug
 
 def allocation_notifications(request):
     """
@@ -25,7 +25,13 @@ def allocation_notifications(request):
                 status='PENDING'
             ).values_list('project_id', flat=True)
         )
+        context['assigned_open_bugs_count'] = Bug.objects.filter(
+            assigned_to=request.user.employee
+        ).exclude(status__in=['CLOSED', 'WONT_FIX']).count()
     else:
         context['user_pending_request_project_ids'] = []
+        context['assigned_open_bugs_count'] = Bug.objects.exclude(
+            status__in=['CLOSED', 'WONT_FIX']
+        ).count() if is_admin else 0
 
     return context

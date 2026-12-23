@@ -4,20 +4,74 @@
 
 {% block content %}
 
-<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
-    <div>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Documents - {{ project.name }}
-        </h2>
-        <p class="text-slate-500 text-sm mt-1">Project files, specs, and uploaded assets</p>
-    </div>
-    {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
+<!-- Breadcrumb -->
+<div class="flex items-center gap-2 text-xs text-slate-400 mb-4 font-medium">
+    <a href="{% url 'project_list' %}" class="hover:text-blue-600 transition-colors">Projects</a>
+    <i class="fas fa-chevron-right text-[10px]"></i>
+    <a href="{% url 'project_tracker' project.id %}" class="hover:text-blue-600 transition-colors">{{ project.name }}</a>
+    <i class="fas fa-chevron-right text-[10px]"></i>
+    <span class="text-slate-600 font-bold">Documents</span>
+</div>
 
-    <button onclick="openModal('{% url 'document_create' project.id %}')"
-        class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm shadow-xs transition-colors flex items-center">
-        <i class="fas fa-plus mr-2"></i> Create Document
-    </button>
-    {% endif %}
+<div class="ui-card mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+        <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80">
+                <i class="fas fa-file-alt text-amber-600"></i> Project Documents
+            </span>
+            <span class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-lg border border-slate-200">
+                {{ project.project_code }}
+            </span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            {{ project.name }} — Document Library
+        </h2>
+        <p class="text-slate-500 text-xs sm:text-sm mt-0.5">Project files, specs, and uploaded assets</p>
+    </div>
+
+    <!-- Quick Navigation Buttons -->
+    <div class="flex items-center gap-2 flex-wrap">
+        {% if tab_perms.tracker %}
+        <a href="{% url 'project_tracker' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-route text-blue-600"></i> Tracker
+        </a>
+        {% endif %}
+        {% if tab_perms.servers %}
+        <a href="{% url 'project_servers' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-server text-indigo-600"></i> Servers ({{ project.active_servers_count }})
+        </a>
+        {% endif %}
+        {% if tab_perms.milestones %}
+        <a href="{% url 'project_milestones' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-flag-checkered text-emerald-600"></i> Milestones
+        </a>
+        {% endif %}
+        <span class="bg-amber-500 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs flex items-center gap-1.5">
+            <i class="fas fa-file-alt"></i> Docs
+        </span>
+        {% if tab_perms.devops %}
+        <a href="{% url 'project_devops' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-terminal text-indigo-600"></i> DevOps
+        </a>
+        {% endif %}
+        {% if tab_perms.bugs %}
+        <a href="{% url 'project_bugs' project.id %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-bug text-rose-600"></i> Bugs ({{ project.open_bugs_count }})
+        </a>
+        {% endif %}
+        {% if is_admin %}
+        <a href="{% url 'project_tab_permissions' project.id %}" class="bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors flex items-center gap-1.5">
+            <i class="fas fa-shield-halved text-indigo-600"></i> Permissions
+        </a>
+        <button onclick="openModal('{% url 'document_create' project.id %}')"
+            class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5">
+            <i class="fas fa-plus"></i> Upload Document
+        </button>
+        {% endif %}
+        <a href="{% url 'project_list' %}" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-2xs hover:shadow-xs transition-colors">
+            ← Projects
+        </a>
+    </div>
 </div>
 
 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">

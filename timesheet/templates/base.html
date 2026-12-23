@@ -157,6 +157,14 @@
                 <a href="{% url 'task_page' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'task' in request.path %}sidebar-active{% endif %}">
                     <i class="fas fa-tasks mr-3 w-5 text-center text-[#8FA89B]"></i> Tasks
                 </a>
+                <a href="{% url 'bug_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'bug' in request.path %}sidebar-active{% endif %}">
+                    <i class="fas fa-bug mr-3 w-5 text-center text-[#8FA89B]"></i> Bug Tracker
+                    {% if assigned_open_bugs_count > 0 %}
+                    <span class="ml-auto bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs">
+                        {{ assigned_open_bugs_count }}
+                    </span>
+                    {% endif %}
+                </a>
                 {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
                 <a href="{% url 'allocation_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'allocation' in request.path %}sidebar-active{% endif %}">
                     <i class="fas fa-user-tag mr-3 w-5 text-center text-[#8FA89B]"></i> Allocations
@@ -236,6 +244,14 @@
                     </a>
                     <a href="{% url 'task_page' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'task' in request.path %}sidebar-active{% endif %}">
                         <i class="fas fa-tasks mr-3 w-5 text-center text-[#8FA89B]"></i> Tasks
+                    </a>
+                    <a href="{% url 'bug_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'bug' in request.path %}sidebar-active{% endif %}">
+                        <i class="fas fa-bug mr-3 w-5 text-center text-[#8FA89B]"></i> Bug Tracker
+                        {% if assigned_open_bugs_count > 0 %}
+                        <span class="ml-auto bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs">
+                            {{ assigned_open_bugs_count }}
+                        </span>
+                        {% endif %}
                     </a>
                     {% if request.user.is_superuser or request.user.employee.role == 'ADMIN' or request.user.employee.role == 'MANAGER' %}
                     <a href="{% url 'allocation_list' %}" class="flex items-center px-4 py-3 text-sm font-medium rounded-xl text-[#BAC7C0] hover:bg-[#35463C] hover:text-white transition-colors {% if 'allocation' in request.path %}sidebar-active{% endif %}">
